@@ -1,0 +1,299 @@
+{
+  "name": "AudioLivro – Despacho Automático",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6,11,17,21 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "⏰ Disparar 4x por Dia",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 300],
+      "notes": "Dispara às 06h, 11h, 17h e 21h todo dia (UTC). O Code abaixo ajusta para Brasília."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────\n// Verifica se é um dos 4 horários de envio\n// Brasília = UTC-3 (em horário de verão use UTC-2)\n// ─────────────────────────────────────────────\nconst UTC_OFFSET = -3; // Altere para -2 no horário de verão\nconst agora = new Date();\nconst horaBrasilia = (agora.getUTCHours() + 24 + UTC_OFFSET) % 24;\nconst horasValidas = [6, 11, 17, 21];\n\nif (!horasValidas.includes(horaBrasilia)) {\n  console.log(`Hora ${horaBrasilia}h não é horário de envio. Encerrando.`);\n  return [];\n}\n\nconst hora = String(horaBrasilia).padStart(2, '0');\nconst nomeTurno = {6:'Manhã',11:'Almoço',17:'Tarde',21:'Noite'}[horaBrasilia];\nconsole.log(`▶ Iniciando despacho do ${nomeTurno} (${hora}h)`);\nreturn [{ json: { hora, turno: nomeTurno } }];"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "🕐 Verificar Hora (Brasília)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://vmpymlqqbgfkmuvloqck.supabase.co/functions/v1/audiolivro-webhook",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "hour",
+              "value": "={{ $json.hora }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "audiolivro-secret-2024"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "📋 Buscar Lista de Despacho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────\n// Extrai o array de despachos e retorna 1 item\n// por usuário para o N8n processar individualmente\n// ─────────────────────────────────────────────\nconst response = $input.first().json;\n\nif (!response || !response.dispatches || response.dispatches.length === 0) {\n  console.log(`Nenhum usuário para despachar neste horário.`);\n  return [];\n}\n\nconsole.log(`✉ Total a despachar: ${response.count} usuário(s)`);\n\nreturn response.dispatches.map(d => ({\n  json: {\n    subscription_id: d.subscription_id,\n    nome: d.name,\n    telefone: d.phone,\n    livro: d.book_title,\n    parte_atual: d.current_part,\n    total_partes: d.total_parts,\n    titulo_parte: d.part_title,\n    audio_url: d.audio_url,\n    schedules: d.schedules\n  }\n}));"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "📤 Separar por Usuário",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-audio",
+              "leftValue": "={{ $json.audio_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "🎵 Tem URL de Áudio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [1080, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────\n// CONFIGURAÇÃO: Preencha com os dados da sua Evolution API\n// ─────────────────────────────────────────────────────────\nconst EVOLUTION_URL  = 'http://SUA-URL-EVOLUTION-API';  // Ex: http://192.168.1.10:8080\nconst EVOLUTION_INSTANCE = 'SEU-INSTANCIA';              // Ex: audiolivro\nconst EVOLUTION_API_KEY  = 'SUA-API-KEY';               // Chave da Evolution API\n// ─────────────────────────────────────────────────────────\n\nconst item = $input.first().json;\n\n// Monta o número no formato internacional (sem + ou espaços)\nconst numero = item.telefone.replace(/\\D/g, '');\n\n// Corpo da mensagem de texto (enviada ANTES do áudio)\nconst mensagemTexto = `🎧 *${item.livro}*\\n📖 ${item.titulo_parte} (${item.parte_atual} de ${item.total_partes})\\n\\n_Ouça no horário que preferir e aproveite!_`;\n\n// Retorna os dados para os próximos nós usarem\nreturn [{\n  json: {\n    ...item,\n    numero,\n    evolution_url: EVOLUTION_URL,\n    evolution_instance: EVOLUTION_INSTANCE,\n    evolution_api_key: EVOLUTION_API_KEY,\n    mensagem_texto: mensagemTexto,\n    endpoint_texto: `${EVOLUTION_URL}/message/sendText/${EVOLUTION_INSTANCE}`,\n    endpoint_audio: `${EVOLUTION_URL}/message/sendWhatsAppAudio/${EVOLUTION_INSTANCE}`,\n    endpoint_advance: 'https://vmpymlqqbgfkmuvloqck.supabase.co/functions/v1/audiolivro-webhook/advance'\n  }\n}];"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "⚙️ Preparar Dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.endpoint_texto }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $json.evolution_api_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({\n  number: $json.numero,\n  text: $json.mensagem_texto,\n  delay: 1000\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000007",
+      "name": "💬 Enviar Texto (título e parte)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aguarda 2 segundos para o texto chegar antes do áudio\nawait new Promise(resolve => setTimeout(resolve, 2000));\nreturn $input.all();"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000008",
+      "name": "⏱ Aguardar 2s",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1740, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('⚙️ Preparar Dados').item.json.endpoint_audio }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('⚙️ Preparar Dados').item.json.evolution_api_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({\n  number: $('⚙️ Preparar Dados').item.json.numero,\n  audio: $('⚙️ Preparar Dados').item.json.audio_url,\n  delay: 1200\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000009",
+      "name": "📱 Enviar Áudio WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1960, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('⚙️ Preparar Dados').item.json.endpoint_advance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "audiolivro-secret-2024"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({ subscription_id: $('⚙️ Preparar Dados').item.json.subscription_id }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000010",
+      "name": "✅ Avançar Parte do Usuário",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2180, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log do envio bem-sucedido\nconst dados = $('⚙️ Preparar Dados').item.json;\nconsole.log(`✅ Enviado para ${dados.nome} (${dados.numero}) — ${dados.livro} | ${dados.titulo_parte}`);\nreturn $input.all();"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000011",
+      "name": "📝 Log Sucesso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2400, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const dados = $('📤 Separar por Usuário').item.json;\nconsole.log(`⚠️ Sem áudio cadastrado para ${dados.nome} — ${dados.livro} Parte ${dados.parte_atual}. Configure o áudio no painel admin.`);\nreturn [];"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000012",
+      "name": "⚠️ Sem Áudio (Pular)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 420]
+    }
+  ],
+  "connections": {
+    "⏰ Disparar 4x por Dia": {
+      "main": [[{ "node": "🕐 Verificar Hora (Brasília)", "type": "main", "index": 0 }]]
+    },
+    "🕐 Verificar Hora (Brasília)": {
+      "main": [[{ "node": "📋 Buscar Lista de Despacho", "type": "main", "index": 0 }]]
+    },
+    "📋 Buscar Lista de Despacho": {
+      "main": [[{ "node": "📤 Separar por Usuário", "type": "main", "index": 0 }]]
+    },
+    "📤 Separar por Usuário": {
+      "main": [[{ "node": "🎵 Tem URL de Áudio?", "type": "main", "index": 0 }]]
+    },
+    "🎵 Tem URL de Áudio?": {
+      "main": [
+        [{ "node": "⚙️ Preparar Dados", "type": "main", "index": 0 }],
+        [{ "node": "⚠️ Sem Áudio (Pular)", "type": "main", "index": 0 }]
+      ]
+    },
+    "⚙️ Preparar Dados": {
+      "main": [[{ "node": "💬 Enviar Texto (título e parte)", "type": "main", "index": 0 }]]
+    },
+    "💬 Enviar Texto (título e parte)": {
+      "main": [[{ "node": "⏱ Aguardar 2s", "type": "main", "index": 0 }]]
+    },
+    "⏱ Aguardar 2s": {
+      "main": [[{ "node": "📱 Enviar Áudio WhatsApp", "type": "main", "index": 0 }]]
+    },
+    "📱 Enviar Áudio WhatsApp": {
+      "main": [[{ "node": "✅ Avançar Parte do Usuário", "type": "main", "index": 0 }]]
+    },
+    "✅ Avançar Parte do Usuário": {
+      "main": [[{ "node": "📝 Log Sucesso", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a1b2c3d4-0001-4000-8000-audiolivro01",
+  "id": "audiolivro-despacho-v1",
+  "tags": [{ "name": "audiolivro" }],
+  "meta": {
+    "templateId": "audiolivro-despacho",
+    "instanceId": "audiolivro"
+  },
+  "_instructions": {
+    "CONFIGURACAO_OBRIGATORIA": [
+      "1. No nó '⚙️ Preparar Dados': Preencha EVOLUTION_URL, EVOLUTION_INSTANCE e EVOLUTION_API_KEY",
+      "2. Ative o workflow após configurar",
+      "3. Para testar: clique em 'Execute Workflow' manualmente"
+    ],
+    "AJUSTE_FUSO": "No nó '🕐 Verificar Hora': UTC_OFFSET = -3 para Brasília, -2 no horário de verão",
+    "WHATSAPP_API": "Workflow configurado para Evolution API. Para Z-API ou outro, altere os endpoints no nó '⚙️ Preparar Dados'"
+  }
+}

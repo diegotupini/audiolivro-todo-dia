@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin – AudioLivro Todo Dia</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13; --card: #1a1a24; --border: #2a2a3a;
+    --accent: #7c3aed; --accent2: #10b981; --text: #f0f0f5;
+    --muted: #8888aa; --danger: #ef4444; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar { width: 220px; background: var(--card); border-right: 1px solid var(--border); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.3rem; position: fixed; height: 100vh; }
+  .sidebar .logo { font-size: 1rem; font-weight: 800; background: linear-gradient(135deg,#7c3aed,#10b981); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom: 1.5rem; }
+  .sidebar .badge { font-size: 0.65rem; background: var(--warn); color: #000; border-radius: 4px; padding: 2px 6px; font-weight: 700; vertical-align: middle; margin-left: 4px; }
+  .nav-item { padding: 0.6rem 0.9rem; border-radius: 8px; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--muted); transition: all 0.2s; }
+  .nav-item:hover, .nav-item.active { background: rgba(124,58,237,0.15); color: var(--text); }
+  .nav-item.active { color: #a78bfa; }
+  .sidebar-footer { margin-top: auto; }
+  .sidebar a { color: var(--muted); font-size: 0.82rem; text-decoration: none; display: block; padding: 0.5rem 0; }
+  .sidebar a:hover { color: var(--text); }
+
+  /* MAIN */
+  .main { margin-left: 220px; flex: 1; padding: 2rem; max-width: 1000px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  h1 { font-size: 1.5rem; font-weight: 800; margin-bottom: 0.3rem; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; margin-bottom: 1rem; }
+  .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; text-align: center; }
+  .stat .num { font-size: 2rem; font-weight: 900; }
+  .stat .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
+
+  /* FORMS */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .form-group { margin-bottom: 0.75rem; }
+  label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 0.35rem; }
+  input, select, textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.85rem; color: var(--text); font-size: 0.9rem; font-family: inherit; transition: border 0.2s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+  .btn { padding: 0.5rem 1.2rem; border-radius: 8px; border: none; cursor: pointer; font-size: 0.88rem; font-weight: 700; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #6d28d9; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { border-color: var(--accent); }
+  .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 0.3rem 0.75rem; font-size: 0.78rem; }
+  .btn-green { background: var(--accent2); color: #fff; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { text-align: left; padding: 0.6rem 0.75rem; color: var(--muted); font-size: 0.75rem; font-weight: 700; border-bottom: 1px solid var(--border); }
+  td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+  .pill-green { background: rgba(16,185,129,0.15); color: var(--accent2); }
+  .pill-gray { background: rgba(136,136,170,0.15); color: var(--muted); }
+  .pill-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .pill-purple { background: rgba(124,58,237,0.15); color: #a78bfa; }
+  .approval-card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem; margin-bottom: 0.75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .approval-card:hover { border-color: var(--warn); }
+  .approval-info { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; }
+  .approval-info strong { font-size: 0.95rem; }
+  .approval-info span { font-size: 0.8rem; color: var(--muted); }
+  .approval-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+  .btn-approve { background: var(--accent2); color: #fff; }
+  .btn-approve:hover { background: #059669; }
+  .btn-reject { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-reject:hover { background: var(--danger); color: #fff; }
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+  .sidebar .badge-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; background: var(--danger); color: #fff; border-radius: 999px; font-size: 0.65rem; font-weight: 800; padding: 0 4px; margin-left: 6px; vertical-align: middle; }
+
+  /* BOOK SELECT */
+  .book-select-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.75rem; }
+  .book-opt { border: 2px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
+  .book-opt:hover { border-color: var(--accent); }
+  .book-opt.selected { border-color: var(--accent2); }
+  .book-opt .thumb { aspect-ratio: 2/3; background: #2a1a4e; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+  .book-opt .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .book-opt .label { font-size: 0.7rem; padding: 0.4rem; text-align: center; font-weight: 600; line-height: 1.2; }
+
+  /* LOADING */
+  .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #1e1e2e; border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem 1.2rem; font-size: 0.88rem; z-index: 999; transform: translateY(100px); opacity: 0; transition: all 0.3s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-left: 3px solid var(--accent2); }
+  .toast.error { border-left: 3px solid var(--danger); }
+
+  /* LOGIN */
+  .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; }
+  .login-box { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 2.5rem; width: 100%; max-width: 380px; }
+  .login-box h1 { margin-bottom: 0.25rem; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN ADMIN -->
+<div id="login-page" class="login-wrap">
+  <div class="login-box">
+    <h1>⚙ Painel Admin</h1>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:1.5rem">Acesso restrito ao administrador</p>
+    <div class="form-group">
+      <label>E-mail admin</label>
+      <input type="email" id="adm-email" placeholder="admin@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input type="password" id="adm-pass" placeholder="Sua senha" autocomplete="current-password">
+    </div>
+    <p id="login-err" style="color:var(--danger);font-size:0.82rem;margin-bottom:0.75rem;display:none"></p>
+    <button class="btn btn-primary" style="width:100%;padding:0.75rem" onclick="adminLogin()">Entrar no painel</button>
+    <p style="text-align:center;margin-top:1rem"><a href="index.html" style="color:var(--muted);font-size:0.82rem;text-decoration:none">← Voltar ao site</a></p>
+  </div>
+</div>
+
+<!-- PAINEL -->
+<div id="admin-panel" style="display:none;width:100%;display:flex">
+  <div class="sidebar">
+    <div class="logo">📚 Admin</div>
+    <div class="nav-item active" onclick="showPage('dash')" id="nav-dash">📊 Dashboard</div>
+    <div class="nav-item" onclick="showPage('books')">📖 Livros</div>
+    <div class="nav-item" onclick="showPage('parts')">🎧 Partes de Áudio</div>
+    <div class="nav-item" onclick="showPage('approvals')">⏳ Aprovações<span class="badge-count" id="approval-badge" style="display:none">0</span></div>
+    <div class="nav-item" onclick="showPage('users')">👥 Assinantes</div>
+    <div class="nav-item" onclick="showPage('config')">⚙️ Configurações</div>
+    <div class="nav-item" onclick="showPage('webhook')">🔗 Webhook N8n</div>
+    <div class="sidebar-footer">
+      <a href="index.html">← Site principal</a>
+      <a href="registro-vip.html" target="_blank" title="Página de cadastro VIP (link secreto)">🔗 Link VIP</a>
+      <a href="#" onclick="adminLogout()">Sair</a>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dash">
+      <h1>Dashboard</h1>
+      <p class="subtitle">Visão geral do sistema</p>
+      <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><div class="num" id="stat-books">–</div><div class="lbl">Livros ativos</div></div>
+        <div class="stat"><div class="num" id="stat-users">–</div><div class="lbl">Assinantes</div></div>
+        <div class="stat"><div class="num" id="stat-active">–</div><div class="lbl">Assinaturas ativas</div></div>
+        <div class="stat" style="border-color:rgba(245,158,11,.35);cursor:pointer" onclick="showPage('approvals',document.querySelector('.nav-item:nth-child(3)'))">
+          <div class="num" id="stat-pending" style="color:var(--warn)">–</div>
+          <div class="lbl">Aguardando aprovação</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📋 Últimas assinaturas</h2>
+        <div id="dash-recent"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- LIVROS -->
+    <div class="page" id="page-books">
+      <h1>Livros</h1>
+      <p class="subtitle">Adicione e gerencie os audiolivros disponíveis</p>
+
+      <div class="card">
+        <h2>Adicionar novo livro</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Título do livro</label>
+            <input type="text" id="book-title" placeholder="Ex: O Poder do Hábito">
+          </div>
+          <div class="form-group">
+            <label>Total de partes de áudio</label>
+            <input type="number" id="book-parts-count" placeholder="Ex: 15" min="1" max="200">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>URL da capa (imagem)</label>
+          <input type="url" id="book-cover" placeholder="https://... (link direto para imagem JPG/PNG)">
+        </div>
+        <div class="form-group">
+          <label>URL do PDF completo (opcional)</label>
+          <input type="url" id="book-pdf" placeholder="https://... (link direto para baixar o PDF)">
+          <small style="color:var(--muted);font-size:.75rem;margin-top:.25rem;display:block">Se preenchido, o botão "Baixar PDF" aparece no site</small>
+        </div>
+        <div class="form-group">
+          <label>ID da pasta no Google Drive (para sincronizar áudios)</label>
+          <input type="text" id="book-drive-folder" placeholder="Ex: 1aBcDeFgHiJkLmNoPqRsTuVwXyZ">
+          <small style="color:var(--muted);font-size:.75rem;margin-top:.25rem;display:block">
+            Abra a pasta no Drive → copie o ID da URL: drive.google.com/drive/folders/<strong>ESTE-ID</strong>
+          </small>
+        </div>
+        <div class="form-group">
+          <label>Descrição (opcional)</label>
+          <textarea id="book-desc" placeholder="Breve descrição do livro..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addBook()">Adicionar livro</button>
+      </div>
+
+      <div class="card">
+        <h2>Livros cadastrados</h2>
+        <div id="books-list"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- PARTES DE ÁUDIO -->
+    <div class="page" id="page-parts">
+      <h1>Partes de Áudio</h1>
+      <p class="subtitle">Cadastre os links de áudio para cada parte de cada livro</p>
+
+      <div class="card">
+        <h2>Adicionar parte de áudio</h2>
+        <div class="form-group">
+          <label>Livro</label>
+          <select id="part-book-id">
+            <option value="">Carregando livros...</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Número da parte</label>
+            <input type="number" id="part-number" placeholder="Ex: 1" min="1">
+          </div>
+          <div class="form-group">
+            <label>Título da parte (opcional)</label>
+            <input type="text" id="part-title" placeholder="Ex: Capítulo 1 – Introdução">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>URL do áudio (WhatsApp aceita MP3, OGG, MP4)</label>
+          <input type="url" id="part-audio-url" placeholder="https://... (link direto para o arquivo de áudio)">
+        </div>
+        <button class="btn btn-primary" onclick="addPart()">Salvar parte</button>
+      </div>
+
+      <div class="card">
+        <h2>Filtrar por livro</h2>
+        <select id="filter-parts-book" onchange="loadParts()">
+          <option value="">Todos os livros</option>
+        </select>
+        <div id="parts-list" style="margin-top:1rem"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- APROVAÇÕES PENDENTES -->
+    <div class="page" id="page-approvals">
+      <h1>Aprovações Pendentes</h1>
+      <p class="subtitle">Usuários que se cadastraram no plano pago e aguardam liberação de acesso</p>
+
+      <div class="card" style="margin-bottom:1rem;padding:1rem 1.25rem;background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.25)">
+        <p style="font-size:.85rem;color:var(--muted);line-height:1.6">
+          ⚠️ <strong style="color:var(--text)">N8n Webhook de Aprovação:</strong> configure o URL abaixo como destino ao aprovar um usuário.<br>
+          <code id="approval-webhook-url" style="color:#a78bfa;font-size:.78rem">SEU-N8N-URL/webhook/audiolivro-aprovacao</code>
+          <button class="btn btn-sm btn-outline" style="margin-left:.5rem;font-size:.72rem" onclick="copyField('approval-webhook-url')">Copiar</button>
+        </p>
+        <div style="margin-top:.75rem;display:flex;align-items:center;gap:.6rem">
+          <label style="font-size:.78rem;white-space:nowrap">URL do webhook N8n:</label>
+          <input type="text" id="cfg-approval-webhook" placeholder="https://seu-n8n.com/webhook/audiolivro-aprovacao" style="font-size:.82rem">
+          <button class="btn btn-sm btn-primary" onclick="saveApprovalWebhook()">Salvar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <h2 style="margin:0">Usuários aguardando aprovação</h2>
+          <button class="btn btn-sm btn-outline" onclick="loadApprovals()">↻ Atualizar</button>
+        </div>
+        <div id="approvals-list"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- ASSINANTES -->
+    <div class="page" id="page-users">
+      <h1>Assinantes</h1>
+      <p class="subtitle">Lista de todos os usuários cadastrados</p>
+      <div class="card">
+        <div id="users-list"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- CONFIGURAÇÕES -->
+    <div class="page" id="page-config">
+      <h1>Configurações</h1>
+      <p class="subtitle">Número do WhatsApp da empresa e mensagem de ativação</p>
+      <div class="card">
+        <h2>📱 WhatsApp da empresa</h2>
+        <div class="form-group">
+          <label>Número (com DDI + DDD, sem espaços ou símbolos)</label>
+          <input type="text" id="cfg-wa-number" placeholder="5511999999999">
+          <small style="color:var(--muted);font-size:.75rem;margin-top:.3rem;display:block">Este número aparece para o usuário depois do cadastro, para ele enviar o emoji de ativação</small>
+        </div>
+        <div class="form-group">
+          <label>Mensagem de ativação (que o usuário vai enviar)</label>
+          <input type="text" id="cfg-wa-msg" placeholder="Olá! Quero receber os audiolivros. 👍">
+        </div>
+        <button class="btn btn-primary" onclick="saveConfig()">Salvar configurações</button>
+      </div>
+    </div>
+
+    <!-- WEBHOOK -->
+    <div class="page" id="page-webhook">
+      <h1>Configuração do Webhook N8n</h1>
+      <p class="subtitle">Use estas informações para configurar o N8n</p>
+
+      <div class="card">
+        <h2>🔗 Endpoints do webhook</h2>
+        <div style="margin-bottom:1.5rem">
+          <label>GET – Buscar lista de despachos</label>
+          <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.35rem">
+            <input type="text" id="webhook-get-url" readonly style="font-family:monospace;font-size:0.82rem;color:var(--accent2)">
+            <button class="btn btn-sm btn-outline" onclick="copyField('webhook-get-url')">Copiar</button>
+          </div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:0.35rem">Retorna JSON com todos os usuários e o áudio da parte atual. Chamar às 06h, 11h e 21h.</p>
+        </div>
+        <div>
+          <label>POST – Avançar parte após envio bem-sucedido</label>
+          <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.35rem">
+            <input type="text" id="webhook-post-url" readonly style="font-family:monospace;font-size:0.82rem;color:var(--accent2)">
+            <button class="btn btn-sm btn-outline" onclick="copyField('webhook-post-url')">Copiar</button>
+          </div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-top:0.35rem">Após enviar o áudio no WhatsApp, chame este endpoint com <code style="color:#a78bfa">{"subscription_id":"..."}</code></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🔑 Chave de autenticação</h2>
+        <div style="display:flex;gap:0.5rem;align-items:center">
+          <input type="text" id="webhook-key" readonly style="font-family:monospace;font-size:0.82rem;color:var(--warn)">
+          <button class="btn btn-sm btn-outline" onclick="copyField('webhook-key')">Copiar</button>
+        </div>
+        <p style="font-size:0.78rem;color:var(--muted);margin-top:0.5rem">Adicione no header: <code style="color:#a78bfa">x-api-key: [chave acima]</code></p>
+      </div>
+
+      <div class="card">
+        <h2>📋 Exemplo de resposta (GET)</h2>
+        <pre style="font-size:0.78rem;color:#a78bfa;background:var(--bg);padding:1rem;border-radius:8px;overflow-x:auto">{
+  "count": 3,
+  "dispatches": [
+    {
+      "subscription_id": "uuid-aqui",
+      "name": "João Silva",
+      "phone": "5511999999999",
+      "book_title": "O Poder do Hábito",
+      "total_parts": 15,
+      "current_part": 3,
+      "part_title": "Parte 3",
+      "audio_url": "https://link-do-audio.mp3"
+    }
+  ]
+}</pre>
+        <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem">
+          No N8n: loop pelos items de <strong>dispatches</strong> → enviar <strong>audio_url</strong> para <strong>phone</strong> via WhatsApp → chamar POST /advance com o <strong>subscription_id</strong>.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>⏱ Horários no N8n (4 workflows com Cron)</h2>
+        <p style="color:var(--muted);font-size:.82rem;margin-bottom:.75rem">Crie <strong>4 workflows separados</strong> no N8n, um para cada horário. Cada um chama o webhook com o parâmetro <code style="color:#a78bfa">?hour=XX</code> — assim só recebem quem escolheu aquele horário.</p>
+        <table>
+          <tr><th>Horário</th><th>Cron</th><th>URL do webhook</th></tr>
+          <tr><td>🌅 06:00</td><td><code>0 6 * * *</code></td><td style="font-size:.75rem;font-family:monospace;color:var(--accent2)">[URL]?hour=06</td></tr>
+          <tr><td>☀️ 11:00</td><td><code>0 11 * * *</code></td><td style="font-size:.75rem;font-family:monospace;color:var(--accent2)">[URL]?hour=11</td></tr>
+          <tr><td>🌤️ 17:00</td><td><code>0 17 * * *</code></td><td style="font-size:.75rem;font-family:monospace;color:var(--accent2)">[URL]?hour=17</td></tr>
+          <tr><td>🌙 21:00</td><td><code>0 21 * * *</code></td><td style="font-size:.75rem;font-family:monospace;color:var(--accent2)">[URL]?hour=21</td></tr>
+        </table>
+        <p style="color:var(--muted);font-size:.78rem;margin-top:.75rem">Substitua <code>[URL]</code> pela URL do GET acima.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://vmpymlqqbgfkmuvloqck.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc';
+const WEBHOOK_SECRET = 'audiolivro-secret-2024';
+const WEBHOOK_BASE = `${SUPABASE_URL}/functions/v1/audiolivro-webhook`;
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function adminLogin() {
+  const email = document.getElementById('adm-email').value.trim();
+  const pass = document.getElementById('adm-pass').value;
+  const errEl = document.getElementById('login-err');
+  errEl.style.display = 'none';
+
+  const { data, error } = await db.auth.signInWithPassword({ email, password: pass });
+  if (error) { errEl.textContent = 'E-mail ou senha incorretos.'; errEl.style.display = 'block'; return; }
+
+  const { data: profile } = await db.from('profiles').select('is_admin').eq('id', data.user.id).single();
+  if (!profile?.is_admin) {
+    await db.auth.signOut();
+    errEl.textContent = 'Acesso restrito. Você não é admin.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('admin-panel').style.display = 'flex';
+  initAdmin();
+}
+
+async function adminLogout() {
+  await db.auth.signOut();
+  location.reload();
+}
+
+async function checkSession() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return;
+  const { data: profile } = await db.from('profiles').select('is_admin').eq('id', session.user.id).single();
+  if (profile?.is_admin) {
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('admin-panel').style.display = 'flex';
+    initAdmin();
+  }
+}
+
+function initAdmin() {
+  loadDashboard();
+  loadBooksList();
+  loadPartsSelects();
+  loadParts();
+  loadUsers();
+  loadConfig();
+  loadApprovals();
+  loadApprovalWebhookConfig();
+  // Webhook info
+  document.getElementById('webhook-get-url').value = WEBHOOK_BASE;
+  document.getElementById('webhook-post-url').value = WEBHOOK_BASE + '/advance';
+  document.getElementById('webhook-key').value = WEBHOOK_SECRET;
+}
+
+// ── DASHBOARD ─────────────────────────────────────────
+async function loadDashboard() {
+  const [{ count: bCount }, { count: uCount }, { count: aCount }, { count: pCount }, { data: recent }] = await Promise.all([
+    db.from('books').select('id', { count: 'exact', head: true }).eq('active', true),
+    db.from('profiles').select('id', { count: 'exact', head: true }),
+    db.from('subscriptions').select('id', { count: 'exact', head: true }).eq('active', true),
+    db.from('profiles').select('id', { count: 'exact', head: true }).eq('plan', 'pending'),
+    db.from('subscriptions').select('created_at, profiles(name,phone), books(title)').order('created_at', { ascending: false }).limit(8),
+  ]);
+  document.getElementById('stat-books').textContent = bCount ?? '–';
+  document.getElementById('stat-users').textContent = uCount ?? '–';
+  document.getElementById('stat-active').textContent = aCount ?? '–';
+  document.getElementById('stat-pending').textContent = pCount ?? 0;
+  const badge = document.getElementById('approval-badge');
+  if (pCount > 0) { badge.textContent = pCount; badge.style.display = 'inline-flex'; }
+  else { badge.style.display = 'none'; }
+
+  const el = document.getElementById('dash-recent');
+  if (!recent?.length) { el.innerHTML = '<p style="color:var(--muted)">Nenhuma assinatura ainda.</p>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>Nome</th><th>Telefone</th><th>Livro</th><th>Criado em</th></tr></thead>
+    <tbody>${recent.map(r => `<tr>
+      <td>${esc(r.profiles?.name)}</td>
+      <td>${esc(r.profiles?.phone)}</td>
+      <td>${esc(r.books?.title)}</td>
+      <td>${new Date(r.created_at).toLocaleDateString('pt-BR')}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+// ── LIVROS ────────────────────────────────────────────
+async function loadBooksList() {
+  const { data } = await db.from('books').select('*').order('created_at');
+  const el = document.getElementById('books-list');
+  if (!data?.length) { el.innerHTML = '<p style="color:var(--muted)">Nenhum livro cadastrado.</p>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>Capa</th><th>Título</th><th>Partes</th><th>Status</th><th>Ações</th></tr></thead>
+    <tbody>${data.map(b => `<tr>
+      <td>${b.cover_url ? `<img src="${esc(b.cover_url)}" style="width:36px;height:50px;object-fit:cover;border-radius:4px">` : '📚'}</td>
+      <td style="font-weight:600">${esc(b.title)}</td>
+      <td>${b.total_parts}</td>
+      <td><span class="pill ${b.active ? 'pill-green' : 'pill-gray'}">${b.active ? 'Ativo' : 'Inativo'}</span></td>
+      <td style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <button class="btn btn-sm btn-outline" onclick="toggleBook('${b.id}',${b.active})">${b.active ? 'Desativar' : 'Ativar'}</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteBook('${b.id}')">Excluir</button>
+      </td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function addBook() {
+  const title = document.getElementById('book-title').value.trim();
+  const totalParts = parseInt(document.getElementById('book-parts-count').value);
+  const coverUrl = document.getElementById('book-cover').value.trim();
+  const pdfUrl = document.getElementById('book-pdf').value.trim();
+  const driveFolderId = document.getElementById('book-drive-folder').value.trim();
+  const desc = document.getElementById('book-desc').value.trim();
+  if (!title || !totalParts) return showToast('Preencha título e total de partes', 'error');
+
+  const { error } = await db.from('books').insert({
+    title,
+    total_parts: totalParts,
+    cover_url: coverUrl || null,
+    pdf_url: pdfUrl || null,
+    drive_folder_id: driveFolderId || null,
+    description: desc || null
+  });
+  if (error) return showToast('Erro: ' + error.message, 'error');
+
+  ['book-title','book-parts-count','book-cover','book-pdf','book-drive-folder','book-desc'].forEach(id => document.getElementById(id).value = '');
+  showToast('Livro adicionado!', 'success');
+  loadBooksList();
+  loadPartsSelects();
+}
+
+async function loadConfig() {
+  const { data } = await db.from('app_config').select('key,value');
+  if (!data) return;
+  const cfg = Object.fromEntries(data.map(r => [r.key, r.value]));
+  if (cfg.whatsapp_number) document.getElementById('cfg-wa-number').value = cfg.whatsapp_number;
+  if (cfg.whatsapp_message) document.getElementById('cfg-wa-msg').value = cfg.whatsapp_message;
+}
+
+async function saveConfig() {
+  const num = document.getElementById('cfg-wa-number').value.trim().replace(/\D/g,'');
+  const msg = document.getElementById('cfg-wa-msg').value.trim();
+  if (!num) return showToast('Informe o número do WhatsApp', 'error');
+
+  await db.from('app_config').upsert([
+    { key: 'whatsapp_number', value: num, updated_at: new Date().toISOString() },
+    { key: 'whatsapp_message', value: msg || 'Olá! Quero receber os audiolivros. 👍', updated_at: new Date().toISOString() }
+  ], { onConflict: 'key' });
+
+  showToast('Configurações salvas!', 'success');
+}
+
+async function toggleBook(id, current) {
+  await db.from('books').update({ active: !current }).eq('id', id);
+  loadBooksList();
+}
+
+async function deleteBook(id) {
+  if (!confirm('Excluir este livro? As assinaturas e partes serão removidas.')) return;
+  await db.from('books').delete().eq('id', id);
+  showToast('Livro excluído.', 'success');
+  loadBooksList();
+  loadPartsSelects();
+}
+
+// ── PARTES DE ÁUDIO ────────────────────────────────────
+async function loadPartsSelects() {
+  const { data } = await db.from('books').select('id, title').order('title');
+  const opts = (data || []).map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
+  document.getElementById('part-book-id').innerHTML = '<option value="">Selecione um livro</option>' + opts;
+  document.getElementById('filter-parts-book').innerHTML = '<option value="">Todos os livros</option>' + opts;
+}
+
+async function addPart() {
+  const bookId = document.getElementById('part-book-id').value;
+  const num = parseInt(document.getElementById('part-number').value);
+  const title = document.getElementById('part-title').value.trim();
+  const audioUrl = document.getElementById('part-audio-url').value.trim();
+  if (!bookId || !num || !audioUrl) return showToast('Preencha livro, número e URL do áudio', 'error');
+
+  const { error } = await db.from('book_parts').upsert({ book_id: bookId, part_number: num, title: title || null, audio_url: audioUrl }, { onConflict: 'book_id,part_number' });
+  if (error) return showToast('Erro: ' + error.message, 'error');
+
+  ['part-number','part-title','part-audio-url'].forEach(id => document.getElementById(id).value = '');
+  showToast('Parte salva!', 'success');
+  loadParts();
+}
+
+async function loadParts() {
+  const bookFilter = document.getElementById('filter-parts-book')?.value;
+  let q = db.from('book_parts').select('*, books(title)').order('books(title)').order('part_number');
+  if (bookFilter) q = q.eq('book_id', bookFilter);
+  const { data } = await q;
+  const el = document.getElementById('parts-list');
+  if (!data?.length) { el.innerHTML = '<p style="color:var(--muted)">Nenhuma parte cadastrada.</p>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>Livro</th><th>#</th><th>Título</th><th>URL do Áudio</th><th>Ação</th></tr></thead>
+    <tbody>${data.map(p => `<tr>
+      <td style="font-size:0.8rem;color:var(--muted)">${esc(p.books?.title)}</td>
+      <td><strong>${p.part_number}</strong></td>
+      <td>${esc(p.title || '–')}</td>
+      <td style="font-size:0.75rem;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="${esc(p.audio_url)}" target="_blank" style="color:var(--accent2)">${esc(p.audio_url)}</a></td>
+      <td><button class="btn btn-sm btn-danger" onclick="deletePart('${p.id}')">✕</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function deletePart(id) {
+  if (!confirm('Excluir esta parte?')) return;
+  await db.from('book_parts').delete().eq('id', id);
+  showToast('Parte excluída.', 'success');
+  loadParts();
+}
+
+// ── USUÁRIOS ──────────────────────────────────────────
+async function loadUsers() {
+  const { data } = await db.from('profiles')
+    .select('*, subscriptions(active, current_part, books(title))')
+    .order('created_at', { ascending: false });
+  const el = document.getElementById('users-list');
+  if (!data?.length) { el.innerHTML = '<p style="color:var(--muted)">Nenhum usuário cadastrado.</p>'; return; }
+  const planLabel = { free: '<span class="pill pill-gray">Grátis</span>', pending: '<span class="pill pill-warn">Pendente</span>', active: '<span class="pill pill-green">Ativo</span>' };
+  el.innerHTML = `<table>
+    <thead><tr><th>Nome</th><th>Telefone</th><th>Plano</th><th>Livro atual</th><th>Parte</th></tr></thead>
+    <tbody>${data.map(u => {
+      const sub = u.subscriptions?.find(s => s.active);
+      const plan = u.plan || 'free';
+      return `<tr>
+        <td style="font-weight:600">${esc(u.name)}</td>
+        <td style="font-family:monospace;font-size:0.82rem">${esc(u.phone)}</td>
+        <td>${planLabel[plan] || plan}</td>
+        <td>${sub ? esc(sub.books?.title) : '<span style="color:var(--muted)">–</span>'}</td>
+        <td>${sub ? `${sub.current_part}` : '–'}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+// ── APROVAÇÕES ─────────────────────────────────────────
+let approvalWebhookUrl = '';
+
+async function loadApprovals() {
+  const { data } = await db.from('profiles')
+    .select('id, name, phone, pending_since')
+    .eq('plan', 'pending')
+    .order('pending_since', { ascending: true });
+
+  const el = document.getElementById('approvals-list');
+  const badge = document.getElementById('approval-badge');
+  const count = data?.length || 0;
+
+  // Atualizar badge
+  if (count > 0) {
+    badge.textContent = count;
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+  document.getElementById('stat-pending').textContent = count;
+
+  if (!count) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">✅</div><p>Nenhum usuário aguardando aprovação.</p></div>`;
+    return;
+  }
+
+  // Buscar emails dos usuários via auth (não disponível via anon key – usar email do profile se disponível)
+  el.innerHTML = data.map(u => {
+    const since = u.pending_since ? new Date(u.pending_since).toLocaleDateString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '–';
+    return `<div class="approval-card" id="acard-${u.id}">
+      <div class="approval-info">
+        <strong>${esc(u.name)}</strong>
+        <span>📱 ${esc(u.phone)} &nbsp;·&nbsp; ⏳ Solicitado em ${since}</span>
+      </div>
+      <div class="approval-actions">
+        <button class="btn btn-sm btn-approve" onclick="approveUser('${u.id}','${esc(u.name)}','${esc(u.phone)}')">✓ Aprovar</button>
+        <button class="btn btn-sm btn-reject" onclick="rejectUser('${u.id}','${esc(u.name)}')">✕ Rejeitar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function approveUser(userId, name, phone) {
+  if (!confirm(`Aprovar acesso de "${name}"?`)) return;
+
+  // 1. Atualizar plano no Supabase
+  const { error } = await db.from('profiles')
+    .update({ plan: 'active', approved_at: new Date().toISOString() })
+    .eq('id', userId);
+
+  if (error) { showToast('Erro ao aprovar: ' + error.message, 'error'); return; }
+
+  // 2. Disparar N8n webhook de aprovação (se configurado)
+  if (approvalWebhookUrl) {
+    try {
+      await fetch(approvalWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, name, phone, approved_at: new Date().toISOString() })
+      });
+    } catch(e) {
+      showToast('Aprovado no sistema, mas falha ao chamar N8n.', 'error');
+      document.getElementById(`acard-${userId}`)?.remove();
+      loadApprovals();
+      return;
+    }
+  } else {
+    showToast('⚠️ Configure o webhook N8n para enviar o e-mail de confirmação!', 'error');
+  }
+
+  showToast(`${name} aprovado com sucesso! E-mail de confirmação enviado.`, 'success');
+  document.getElementById(`acard-${userId}`)?.remove();
+  loadApprovals();
+}
+
+async function rejectUser(userId, name) {
+  if (!confirm(`Rejeitar e excluir o cadastro de "${name}"? Esta ação não pode ser desfeita.`)) return;
+
+  await db.from('profiles').delete().eq('id', userId);
+  // Nota: o usuário auth não é excluído via anon key — precisaria da service_role key
+  showToast(`Cadastro de ${name} removido.`, 'success');
+  document.getElementById(`acard-${userId}`)?.remove();
+  loadApprovals();
+}
+
+async function loadApprovalWebhookConfig() {
+  const { data } = await db.from('app_config').select('value').eq('key', 'approval_webhook_url').maybeSingle();
+  if (data?.value) {
+    approvalWebhookUrl = data.value;
+    document.getElementById('cfg-approval-webhook').value = data.value;
+    document.getElementById('approval-webhook-url').textContent = data.value;
+  }
+}
+
+async function saveApprovalWebhook() {
+  const url = document.getElementById('cfg-approval-webhook').value.trim();
+  if (!url) return showToast('Informe o URL do webhook', 'error');
+  await db.from('app_config').upsert({ key: 'approval_webhook_url', value: url, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  approvalWebhookUrl = url;
+  document.getElementById('approval-webhook-url').textContent = url;
+  showToast('Webhook salvo!', 'success');
+}
+
+// ── NAV ───────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── UTILS ─────────────────────────────────────────────
+function esc(s) { return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function copyField(id) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.value).then(() => showToast('Copiado!', 'success'));
+}
+
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('login-page').style.display !== 'none') adminLogin();
+});
+
+checkSession();
+</script>
+</body>
+</html>

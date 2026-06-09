@@ -1,0 +1,147 @@
+{
+  "name": "AudioLivro – Aprovação de Acesso",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// ═══════════════════════════════════════════\n// CONFIGURAÇÕES — PREENCHA ANTES DE USAR\n// ═══════════════════════════════════════════\nconst SUPABASE_URL  = 'https://vmpymlqqbgfkmuvloqck.supabase.co';\nconst SUPABASE_KEY  = 'SEU-SERVICE-ROLE-KEY-AQUI'; // service_role (não anon)\nconst SITE_URL      = 'https://SEU-DOMINIO-AQUI';   // ex: https://audiolivrotododia.com\nconst FROM_EMAIL    = 'SEU-EMAIL-REMETENTE@dominio.com';\nconst FROM_NAME     = 'AudioLivro Todo Dia';\n// ═══════════════════════════════════════════\n\nreturn [{\n  json: {\n    SUPABASE_URL,\n    SUPABASE_KEY,\n    SITE_URL,\n    FROM_EMAIL,\n    FROM_NAME\n  }\n}];"
+      },
+      "id": "config",
+      "name": "⚙️ Configurações",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "audiolivro-aprovacao",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "📥 Webhook Aprovação",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [60, 300],
+      "webhookId": "audiolivro-aprovacao"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mescla dados do webhook e configurações\nconst cfg  = $('⚙️ Configurações').first().json;\nconst body = $('📥 Webhook Aprovação').first().json.body;\n\nconst userId     = body.user_id     || '';\nconst name       = body.name        || '';\nconst phone      = body.phone       || '';\nconst approvedAt = body.approved_at || new Date().toISOString();\n\nif (!userId) throw new Error('user_id não encontrado no payload');\n\nreturn [{\n  json: {\n    ...cfg,\n    userId,\n    name,\n    phone,\n    approvedAt\n  }\n}];"
+      },
+      "id": "parse",
+      "name": "🔍 Parsear dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.SUPABASE_URL }}/auth/v1/admin/users/{{ $json.userId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $json.SUPABASE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $json.SUPABASE_KEY }}" }
+          ]
+        }
+      },
+      "id": "get-user-email",
+      "name": "📧 Buscar email do usuário",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mescla email com dados anteriores\nconst prev  = $('🔍 Parsear dados').first().json;\nconst user  = $('📧 Buscar email do usuário').first().json;\n\nconst email = user.email || '';\nif (!email) throw new Error('Não foi possível recuperar o email do usuário');\n\nreturn [{\n  json: {\n    ...prev,\n    email\n  }\n}];"
+      },
+      "id": "merge-email",
+      "name": "🔗 Mesclar email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.FROM_EMAIL }}",
+        "fromName": "={{ $json.FROM_NAME }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "🎉 Seu acesso foi aprovado — AudioLivro Todo Dia!",
+        "html": "=<!DOCTYPE html>\n<html lang=\"pt-BR\">\n<head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Acesso Aprovado</title>\n</head>\n<body style=\"font-family:'Segoe UI',system-ui,sans-serif;background:#f5f5f7;margin:0;padding:24px\">\n<div style=\"max-width:520px;margin:0 auto\">\n\n  <!-- HEADER -->\n  <div style=\"background:linear-gradient(135deg,#7c3aed,#10b981);border-radius:16px 16px 0 0;padding:32px 32px 24px;text-align:center\">\n    <div style=\"font-size:48px;margin-bottom:12px\">🎉</div>\n    <h1 style=\"color:#fff;font-size:24px;font-weight:900;margin:0 0 8px\">Acesso Aprovado!</h1>\n    <p style=\"color:rgba(255,255,255,0.85);font-size:15px;margin:0\">Bem-vindo ao AudioLivro Todo Dia</p>\n  </div>\n\n  <!-- BODY -->\n  <div style=\"background:#fff;padding:32px;border:1px solid #e5e7eb;border-top:none\">\n    <p style=\"font-size:16px;color:#1f2937;line-height:1.6;margin:0 0 16px\">Olá, <strong>{{ $json.name }}</strong>! 👋</p>\n    <p style=\"font-size:15px;color:#374151;line-height:1.65;margin:0 0 20px\">\n      Ótima notícia! Seu acesso ao <strong>AudioLivro Todo Dia</strong> foi <strong style=\"color:#10b981\">aprovado</strong>.\n      Agora você pode entrar no sistema e começar a ouvir os melhores livros todos os dias no seu WhatsApp.\n    </p>\n\n    <!-- CREDENCIAIS -->\n    <div style=\"background:#f8f5ff;border:1px solid #d4b8ff;border-radius:12px;padding:20px;margin:0 0 24px\">\n      <p style=\"font-size:13px;font-weight:700;color:#7c3aed;margin:0 0 10px;text-transform:uppercase;letter-spacing:.5px\">Seus dados de acesso</p>\n      <table style=\"width:100%\">\n        <tr><td style=\"font-size:14px;color:#6b7280;padding:4px 0;width:80px\">E-mail</td><td style=\"font-size:14px;font-weight:600;color:#1f2937\">{{ $json.email }}</td></tr>\n        <tr><td style=\"font-size:14px;color:#6b7280;padding:4px 0\">Senha</td><td style=\"font-size:14px;font-weight:600;color:#1f2937\">A senha que você cadastrou ao se inscrever</td></tr>\n      </table>\n    </div>\n\n    <!-- CTA -->\n    <div style=\"text-align:center;margin-bottom:24px\">\n      <a href=\"{{ $json.SITE_URL }}\" style=\"display:inline-block;background:linear-gradient(135deg,#7c3aed,#10b981);color:#fff;font-size:16px;font-weight:800;padding:14px 36px;border-radius:10px;text-decoration:none\">\n        🎧 Entrar no sistema agora →\n      </a>\n    </div>\n\n    <!-- COMO FUNCIONA -->\n    <div style=\"background:#f9fafb;border-radius:10px;padding:20px;margin-bottom:16px\">\n      <p style=\"font-size:13px;font-weight:700;color:#374151;margin:0 0 12px;text-transform:uppercase;letter-spacing:.5px\">Como funciona</p>\n      <div style=\"display:flex;flex-direction:column;gap:8px\">\n        <div style=\"display:flex;align-items:flex-start;gap:10px\">\n          <span style=\"font-size:18px;min-width:24px\">📖</span>\n          <span style=\"font-size:14px;color:#4b5563;line-height:1.5\"><strong>Escolha um livro</strong> no site e clique em \"Receber em áudio\"</span>\n        </div>\n        <div style=\"display:flex;align-items:flex-start;gap:10px\">\n          <span style=\"font-size:18px;min-width:24px\">⏰</span>\n          <span style=\"font-size:14px;color:#4b5563;line-height:1.5\"><strong>Selecione seus horários</strong> preferidos (manhã, almoço, tarde ou noite)</span>\n        </div>\n        <div style=\"display:flex;align-items:flex-start;gap:10px\">\n          <span style=\"font-size:18px;min-width:24px\">🎧</span>\n          <span style=\"font-size:14px;color:#4b5563;line-height:1.5\"><strong>Receba 10 minutos</strong> de áudio todo dia direto no seu WhatsApp</span>\n        </div>\n        <div style=\"display:flex;align-items:flex-start;gap:10px\">\n          <span style=\"font-size:18px;min-width:24px\">📄</span>\n          <span style=\"font-size:14px;color:#4b5563;line-height:1.5\"><strong>Baixe o PDF completo</strong> de qualquer livro quando quiser</span>\n        </div>\n      </div>\n    </div>\n  </div>\n\n  <!-- FOOTER -->\n  <div style=\"background:#f3f4f6;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 16px 16px;padding:20px 32px;text-align:center\">\n    <p style=\"font-size:13px;color:#6b7280;margin:0\">© AudioLivro Todo Dia · Você está recebendo este e-mail porque se cadastrou em nosso site.</p>\n  </div>\n\n</div>\n</body>\n</html>",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "📨 Enviar email de aprovação",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1060, 300],
+      "credentials": {
+        "smtp": {
+          "id": "CONFIGURE-SMTP-AQUI",
+          "name": "SMTP AudioLivro"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true, \"message\": \"Approval email sent to {{ $('🔗 Mesclar email').first().json.email }}\" }"
+      },
+      "id": "respond-ok",
+      "name": "✅ Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1260, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": false, \"error\": \"{{ $json.message }}\" }"
+      },
+      "id": "respond-err",
+      "name": "❌ Responder Erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1060, 500]
+    }
+  ],
+  "connections": {
+    "📥 Webhook Aprovação": {
+      "main": [[{ "node": "⚙️ Configurações", "type": "main", "index": 0 }]]
+    },
+    "⚙️ Configurações": {
+      "main": [[{ "node": "🔍 Parsear dados", "type": "main", "index": 0 }]]
+    },
+    "🔍 Parsear dados": {
+      "main": [[{ "node": "📧 Buscar email do usuário", "type": "main", "index": 0 }]]
+    },
+    "📧 Buscar email do usuário": {
+      "main": [[{ "node": "🔗 Mesclar email", "type": "main", "index": 0 }]]
+    },
+    "🔗 Mesclar email": {
+      "main": [[{ "node": "📨 Enviar email de aprovação", "type": "main", "index": 0 }]]
+    },
+    "📨 Enviar email de aprovação": {
+      "main": [[{ "node": "✅ Responder OK", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 120
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "versionId": "1",
+  "triggerCount": 0,
+  "tags": [{ "name": "audiolivro" }]
+}

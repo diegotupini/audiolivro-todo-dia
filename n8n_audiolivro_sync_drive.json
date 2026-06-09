@@ -1,0 +1,198 @@
+{
+  "name": "AudioLivro – Sincronizar Google Drive",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b2c3d4e5-0002-4000-8000-000000000001",
+      "name": "▶ Iniciar Sincronização",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 400],
+      "notes": "Execute manualmente sempre que adicionar novos áudios no Google Drive. Você também pode programar para rodar diariamente."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────\n// CONFIGURAÇÃO: Credenciais do Supabase\n// ─────────────────────────────────────────────────────────\nconst SUPABASE_URL = 'https://vmpymlqqbgfkmuvloqck.supabase.co';\nconst SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc';\n// ─────────────────────────────────────────────────────────\n\nreturn [{ json: { supabase_url: SUPABASE_URL, supabase_key: SUPABASE_KEY } }];"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000002",
+      "name": "⚙️ Config Supabase",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 400]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.supabase_url }}/rest/v1/books",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "select", "value": "id,title,drive_folder_id,total_parts" },
+            { "name": "active", "value": "eq.true" },
+            { "name": "drive_folder_id", "value": "not.is.null" }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $json.supabase_key }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $json.supabase_key }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000003",
+      "name": "📚 Buscar Livros com Pasta no Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [640, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Expande o array de livros em itens individuais\nconst livros = $input.first().json;\n\nif (!Array.isArray(livros) || livros.length === 0) {\n  console.log('⚠️ Nenhum livro com pasta do Drive configurada.');\n  console.log('Configure o ID da pasta do Drive no painel Admin → Livros.');\n  return [];\n}\n\nconsole.log(`📚 Sincronizando ${livros.length} livro(s)...`);\n\nreturn livros.map(livro => ({\n  json: {\n    book_id: livro.id,\n    book_title: livro.title,\n    drive_folder_id: livro.drive_folder_id,\n    total_parts: livro.total_parts\n  }\n}));"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000004",
+      "name": "📖 Separar por Livro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 400]
+    },
+    {
+      "parameters": {
+        "operation": "filesList",
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "mode": "id",
+            "value": "={{ $json.drive_folder_id }}"
+          },
+          "whatToSearch": "files",
+          "fileTypes": "all",
+          "includeItemsFromAllDrives": false
+        },
+        "options": {
+          "fields": "id, name, webContentLink, mimeType",
+          "orderBy": "name"
+        }
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000005",
+      "name": "📁 Listar Arquivos do Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [1080, 400],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "CONFIGURE-SUA-CREDENTIAL-GOOGLE",
+          "name": "Google Drive – AudioLivro"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────\n// Processa os arquivos do Drive e extrai número da parte\n// Nomes aceitos: parte_01.mp3, parte_1.mp3, 01.mp3, 1.mp3\n//               cap01.mp3, cap_01.mp3, audio_01.mp3\n// ─────────────────────────────────────────────────────────\nconst bookData = $('📖 Separar por Livro').item.json;\nconst files = $input.all();\n\nif (!files || files.length === 0) {\n  console.log(`⚠️ Nenhum arquivo encontrado na pasta do livro: ${bookData.book_title}`);\n  return [];\n}\n\nconst audioMimes = ['audio/mpeg','audio/mp4','audio/ogg','audio/wav','audio/webm','audio/aac','audio/x-m4a'];\nconst audioExtensions = ['.mp3','.mp4','.ogg','.wav','.m4a','.aac','.webm','.opus'];\n\nconst resultado = [];\n\nfor (const f of files) {\n  const arquivo = f.json;\n  const nome = arquivo.name || '';\n  const mimeType = arquivo.mimeType || '';\n  \n  // Verifica se é arquivo de áudio\n  const isAudio = audioMimes.includes(mimeType) || audioExtensions.some(ext => nome.toLowerCase().endsWith(ext));\n  if (!isAudio) {\n    console.log(`⏭ Pulando arquivo não-áudio: ${nome}`);\n    continue;\n  }\n  \n  // Extrai número da parte do nome do arquivo\n  // Tenta vários padrões: parte_05, cap05, audio_5, 05, 5\n  const matches = nome.match(/(\\d+)/);\n  if (!matches) {\n    console.log(`⚠️ Não encontrei número de parte em: ${nome}`);\n    continue;\n  }\n  \n  const numeroParte = parseInt(matches[1], 10);\n  \n  // Monta URL pública de download do Google Drive\n  // IMPORTANTE: o arquivo deve estar compartilhado como \"Qualquer pessoa com o link\"\n  const fileId = arquivo.id;\n  const audioUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;\n  \n  console.log(`✅ ${bookData.book_title} | Parte ${numeroParte} → ${nome}`);\n  \n  resultado.push({\n    json: {\n      book_id: bookData.book_id,\n      book_title: bookData.book_title,\n      part_number: numeroParte,\n      audio_url: audioUrl,\n      drive_file_id: fileId,\n      file_name: nome\n    }\n  });\n}\n\nif (resultado.length === 0) {\n  console.log(`⚠️ Nenhuma parte de áudio encontrada para: ${bookData.book_title}`);\n}\n\nconsole.log(`📦 ${bookData.book_title}: ${resultado.length} parte(s) encontrada(s)`);\nreturn resultado;"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000006",
+      "name": "🔢 Extrair Número das Partes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://vmpymlqqbgfkmuvloqck.supabase.co/rest/v1/book_parts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({\n  book_id: $json.book_id,\n  part_number: $json.part_number,\n  audio_url: $json.audio_url,\n  title: 'Parte ' + String($json.part_number).padStart(2, '0') + ' – ' + $json.book_title\n}) }}",
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000007",
+      "name": "💾 Salvar no Supabase (book_parts)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log final da sincronização\nconst item = $('🔢 Extrair Número das Partes').item.json;\nconsole.log(`💾 Salvo: ${item.book_title} | Parte ${item.part_number} | ${item.audio_url}`);\nreturn $input.all();"
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000008",
+      "name": "✅ Log Sincronização",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1740, 400]
+    }
+  ],
+  "connections": {
+    "▶ Iniciar Sincronização": {
+      "main": [[{ "node": "⚙️ Config Supabase", "type": "main", "index": 0 }]]
+    },
+    "⚙️ Config Supabase": {
+      "main": [[{ "node": "📚 Buscar Livros com Pasta no Drive", "type": "main", "index": 0 }]]
+    },
+    "📚 Buscar Livros com Pasta no Drive": {
+      "main": [[{ "node": "📖 Separar por Livro", "type": "main", "index": 0 }]]
+    },
+    "📖 Separar por Livro": {
+      "main": [[{ "node": "📁 Listar Arquivos do Drive", "type": "main", "index": 0 }]]
+    },
+    "📁 Listar Arquivos do Drive": {
+      "main": [[{ "node": "🔢 Extrair Número das Partes", "type": "main", "index": 0 }]]
+    },
+    "🔢 Extrair Número das Partes": {
+      "main": [[{ "node": "💾 Salvar no Supabase (book_parts)", "type": "main", "index": 0 }]]
+    },
+    "💾 Salvar no Supabase (book_parts)": {
+      "main": [[{ "node": "✅ Log Sincronização", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b2c3d4e5-0002-4000-8000-audiolivro02",
+  "id": "audiolivro-sync-drive-v1",
+  "tags": [{ "name": "audiolivro" }],
+  "meta": {
+    "templateId": "audiolivro-sync-drive"
+  },
+  "_instructions": {
+    "CONFIGURACAO_OBRIGATORIA": [
+      "1. No N8n, adicione uma credential 'Google Drive OAuth2' e associe ao nó '📁 Listar Arquivos do Drive'",
+      "2. No painel Admin do site, em cada livro, cole o ID da pasta do Google Drive (drive.google.com/drive/folders/ESTE-ID)",
+      "3. Nomeie os arquivos de áudio assim: parte_01.mp3, parte_02.mp3, ... ou simplesmente 01.mp3, 02.mp3 ...",
+      "4. Todos os arquivos de áudio devem ter compartilhamento: 'Qualquer pessoa com o link pode visualizar'",
+      "5. Execute este workflow sempre que adicionar novas partes ao Drive"
+    ],
+    "ESTRUTURA_DRIVE": {
+      "exemplo": "Meu Drive/AudioLivros/[ID do livro no Supabase]/parte_01.mp3",
+      "formatos_aceitos": ["parte_01.mp3", "01.mp3", "cap01.mp3", "audio_1.ogg", "1.mp4"],
+      "formatos_nao_aceitos": ["introducao.mp3 (sem número)", "livro.mp3 (sem número)"]
+    },
+    "RASTREAMENTO": "O sistema já garante que cada usuário recebe a parte correta. current_part no banco indica a próxima a ser enviada. Após cada envio, o workflow de despacho chama /advance para incrementar automaticamente."
+  }
+}

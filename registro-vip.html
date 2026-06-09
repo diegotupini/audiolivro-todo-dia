@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AudioLivro Todo Dia — Criar sua conta</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0f0f13;--card:#1a1a24;--border:#2a2a3a;--accent:#7c3aed;--accent2:#10b981;--text:#f0f0f5;--muted:#8888aa;--danger:#ef4444;--warn:#f59e0b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+
+.page{width:100%;max-width:440px}
+
+/* LOGO */
+.logo{text-align:center;margin-bottom:2rem}
+.logo-text{font-size:1.4rem;font-weight:900;background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{font-size:.85rem;color:var(--muted);margin-top:.35rem}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem}
+
+/* BADGE VIP */
+.vip-badge{display:flex;align-items:center;gap:.6rem;background:linear-gradient(135deg,rgba(124,58,237,.15),rgba(16,185,129,.1));border:1px solid rgba(124,58,237,.3);border-radius:12px;padding:.85rem 1rem;margin-bottom:1.5rem}
+.vip-badge .icon{font-size:1.5rem;flex-shrink:0}
+.vip-badge .text strong{display:block;font-size:.9rem;font-weight:800;color:#a78bfa}
+.vip-badge .text span{font-size:.78rem;color:var(--muted);line-height:1.4}
+
+/* FORM */
+h1{font-size:1.3rem;font-weight:800;margin-bottom:.25rem}
+.hint{color:var(--muted);font-size:.83rem;margin-bottom:1.25rem;line-height:1.5}
+.fg{margin-bottom:.85rem}
+label{display:block;font-size:.77rem;font-weight:700;color:var(--muted);margin-bottom:.35rem}
+label .req{color:var(--danger)}
+input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.65rem .85rem;color:var(--text);font-size:.9rem;transition:border .2s}
+input:focus{outline:none;border-color:var(--accent)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+
+/* BENEFITS */
+.benefits{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:.9rem 1rem;margin-bottom:1.1rem}
+.benefits .b-title{font-size:.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.6rem}
+.benefit-item{display:flex;align-items:center;gap:.6rem;margin-bottom:.45rem;font-size:.82rem;color:var(--text)}
+.benefit-item:last-child{margin-bottom:0}
+.benefit-item .check{color:var(--accent2);font-size:.85rem;font-weight:800;min-width:16px}
+
+/* BTN */
+.btn{width:100%;padding:.8rem;border-radius:10px;border:none;cursor:pointer;font-size:.95rem;font-weight:800;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:.5rem}
+.btn-primary{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff}
+.btn-primary:hover{background:linear-gradient(135deg,#6d28d9,#4c1d95);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+.err{color:var(--danger);font-size:.8rem;margin-bottom:.75rem;padding:.6rem .85rem;background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.2);border-radius:8px;display:none}
+.err.show{display:block}
+
+/* SUCCESS */
+.success-state{text-align:center;padding:1rem 0}
+.success-state .s-icon{font-size:4rem;margin-bottom:1rem}
+.success-state h2{font-size:1.35rem;font-weight:900;margin-bottom:.6rem;background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.success-state p{font-size:.9rem;color:var(--muted);line-height:1.7;margin-bottom:1.25rem}
+.progress-bar{height:5px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:.6rem}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;animation:load 3s ease forwards}
+@keyframes load{from{width:0}to{width:100%}}
+.progress-label{font-size:.75rem;color:var(--muted);text-align:center}
+
+/* INVALID KEY */
+.blocked{text-align:center;padding:2rem 0}
+.blocked .b-icon{font-size:3rem;margin-bottom:.75rem}
+.blocked h2{font-size:1.1rem;font-weight:800;color:var(--danger);margin-bottom:.5rem}
+.blocked p{font-size:.85rem;color:var(--muted);line-height:1.6}
+
+footer{text-align:center;margin-top:2rem;color:var(--muted);font-size:.75rem}
+footer a{color:var(--muted);text-decoration:none}
+footer a:hover{color:var(--text)}
+@media(max-width:480px){.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="logo">
+    <div class="logo-text">📚 AudioLivro Todo Dia</div>
+    <div class="logo-sub">Conhecimento no seu WhatsApp, todo dia</div>
+  </div>
+
+  <div class="card" id="main-card">
+    <!-- Estado: verificando chave -->
+    <div id="state-loading" style="text-align:center;padding:2rem 0">
+      <div style="width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 1rem"></div>
+      <p style="color:var(--muted);font-size:.85rem">Verificando acesso...</p>
+    </div>
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    <!-- Estado: chave inválida -->
+    <div id="state-blocked" style="display:none">
+      <div class="blocked">
+        <div class="b-icon">🔒</div>
+        <h2>Link inválido ou expirado</h2>
+        <p>Este link de cadastro não é válido.<br>Solicite um novo link ao administrador.</p>
+      </div>
+    </div>
+
+    <!-- Estado: formulário -->
+    <div id="state-form" style="display:none">
+      <div class="vip-badge">
+        <span class="icon">💎</span>
+        <div class="text">
+          <strong>Acesso Completo Desbloqueado</strong>
+          <span>Você foi convidado para ter acesso ilimitado ao AudioLivro Todo Dia</span>
+        </div>
+      </div>
+
+      <h1>Criar sua conta</h1>
+      <p class="hint">Preencha seus dados para ativar o acesso.</p>
+
+      <div class="benefits">
+        <div class="b-title">O que você terá acesso</div>
+        <div class="benefit-item"><span class="check">✓</span> Livros ilimitados</div>
+        <div class="benefit-item"><span class="check">✓</span> Download de PDF de todos os livros</div>
+        <div class="benefit-item"><span class="check">✓</span> Escolha até 4 horários de áudio por dia</div>
+        <div class="benefit-item"><span class="check">✓</span> Acesso imediato — sem aprovação necessária</div>
+      </div>
+
+      <div class="form-row">
+        <div class="fg">
+          <label>Nome completo <span class="req">*</span></label>
+          <input type="text" id="r-name" placeholder="João Silva" autocomplete="name">
+        </div>
+        <div class="fg">
+          <label>WhatsApp <span class="req">*</span></label>
+          <input type="tel" id="r-phone" placeholder="5511999999999" autocomplete="tel">
+        </div>
+      </div>
+      <div class="fg">
+        <label>E-mail <span class="req">*</span></label>
+        <input type="email" id="r-email" placeholder="joao@email.com" autocomplete="email">
+      </div>
+      <div class="fg">
+        <label>Senha <span class="req">*</span></label>
+        <input type="password" id="r-pass" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+      </div>
+      <div class="fg">
+        <label>Confirmar senha <span class="req">*</span></label>
+        <input type="password" id="r-pass2" placeholder="Repita a senha" autocomplete="new-password">
+      </div>
+
+      <div class="err" id="r-err"></div>
+
+      <button class="btn btn-primary" id="r-btn" onclick="doRegister()">
+        🎉 Criar minha conta →
+      </button>
+    </div>
+
+    <!-- Estado: sucesso -->
+    <div id="state-success" style="display:none">
+      <div class="success-state">
+        <div class="s-icon">🎉</div>
+        <h2>Conta criada com sucesso!</h2>
+        <p>Seu acesso completo foi ativado.<br>Aguarde, você será redirecionado para o sistema...</p>
+        <div class="progress-bar"><div class="progress-fill"></div></div>
+        <div class="progress-label">Entrando no sistema...</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="index.html">← Voltar ao site</a> &nbsp;·&nbsp; AudioLivro Todo Dia
+  </footer>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// CONFIGURAÇÕES — edite aqui
+// ══════════════════════════════════════════════════
+const SECRET_KEY = 'MUDE-ESTA-CHAVE-AQUI'; // ex: 'acesso-vip-2024' — compartilhe só com quem deve ter acesso
+const REDIRECT_URL = 'index.html';          // para onde redirecionar após o cadastro
+// ══════════════════════════════════════════════════
+
+const SB_URL = 'https://vmpymlqqbgfkmuvloqck.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc';
+const { createClient } = supabase;
+const db = createClient(SB_URL, SB_KEY);
+
+function setState(name) {
+  ['loading','blocked','form','success'].forEach(s => {
+    document.getElementById('state-' + s).style.display = s === name ? 'block' : 'none';
+  });
+}
+
+function getKeyFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('key') || params.get('k') || params.get('token') || '';
+}
+
+async function init() {
+  // Verificar se já tem sessão ativa
+  const { data: { session } } = await db.auth.getSession();
+  if (session) {
+    // Já logado — verificar se é ativo
+    const { data: p } = await db.from('profiles').select('plan').eq('id', session.user.id).single();
+    if (p?.plan === 'active') {
+      window.location.href = REDIRECT_URL;
+      return;
+    }
+  }
+
+  // Verificar chave secreta na URL
+  const key = getKeyFromUrl();
+  if (!key || key !== SECRET_KEY) {
+    setState('blocked');
+    return;
+  }
+  setState('form');
+}
+
+async function doRegister() {
+  const name  = document.getElementById('r-name').value.trim();
+  const phone = document.getElementById('r-phone').value.trim().replace(/\D/g, '');
+  const email = document.getElementById('r-email').value.trim();
+  const pass  = document.getElementById('r-pass').value;
+  const pass2 = document.getElementById('r-pass2').value;
+  const err   = document.getElementById('r-err');
+  err.classList.remove('show');
+
+  if (!name)               return showErr(err, 'Informe seu nome completo.');
+  if (!phone || phone.length < 10) return showErr(err, 'WhatsApp inválido. Ex: 5511999999999');
+  if (!email)              return showErr(err, 'Informe seu e-mail.');
+  if (pass.length < 6)     return showErr(err, 'A senha deve ter mínimo 6 caracteres.');
+  if (pass !== pass2)      return showErr(err, 'As senhas não coincidem.');
+
+  const btn = document.getElementById('r-btn');
+  btn.disabled = true;
+  btn.innerHTML = '⏳ Criando sua conta...';
+
+  // 1. Criar usuário no Supabase Auth
+  const { data, error } = await db.auth.signUp({ email, password: pass });
+
+  if (error) {
+    btn.disabled = false;
+    btn.innerHTML = '🎉 Criar minha conta →';
+    if (error.message.includes('already registered') || error.message.includes('already been registered')) {
+      return showErr(err, 'Este e-mail já está cadastrado. <a href="index.html" style="color:#a78bfa">Faça login no site principal.</a>');
+    }
+    return showErr(err, error.message);
+  }
+
+  const uid = data.user?.id;
+  if (uid) {
+    // 2. Criar perfil com plan='active'
+    await db.from('profiles').insert({
+      id: uid,
+      name,
+      phone,
+      plan: 'active',
+      approved_at: new Date().toISOString()
+    });
+
+    // 3. Fazer login automático (signUp já cria sessão se email confirmation está off)
+    const { error: loginErr } = await db.auth.signInWithPassword({ email, password: pass });
+    if (loginErr) {
+      // Se não logou automaticamente, pedir login manual
+      setState('success');
+      setTimeout(() => window.location.href = REDIRECT_URL, 3500);
+      return;
+    }
+  }
+
+  setState('success');
+  setTimeout(() => window.location.href = REDIRECT_URL, 3000);
+}
+
+function showErr(el, msg) {
+  el.innerHTML = msg;
+  el.classList.add('show');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('state-form').style.display !== 'none') doRegister();
+});
+
+init();
+</script>
+</body>
+</html>

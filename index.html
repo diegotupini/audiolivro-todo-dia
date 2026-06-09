@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AudioLivro Todo Dia — Ouça os melhores livros no WhatsApp</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0f0f13;--card:#1a1a24;--card2:#22222e;--border:#2a2a3a;--border2:#333350;--accent:#7c3aed;--accent2:#10b981;--text:#f0f0f5;--muted:#8888aa;--danger:#ef4444;--warn:#f59e0b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* NAV */
+nav{display:flex;justify-content:space-between;align-items:center;padding:.9rem 2rem;background:rgba(15,15,19,.97);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.logo{font-size:1.2rem;font-weight:900;background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-r{display:flex;gap:.6rem;align-items:center}
+.plan-chip{font-size:.7rem;font-weight:800;padding:.2rem .65rem;border-radius:999px;border:1px solid}
+.plan-chip.free{background:rgba(136,136,170,.12);border-color:rgba(136,136,170,.3);color:var(--muted)}
+.plan-chip.pending{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35);color:var(--warn)}
+.plan-chip.active{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.3);color:var(--accent2)}
+.btn{padding:.5rem 1.2rem;border-radius:8px;border:none;cursor:pointer;font-size:.875rem;font-weight:700;transition:all .2s;text-decoration:none;display:inline-flex;align-items:center;gap:.35rem}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#6d28d9;transform:translateY(-1px)}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--border)}.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-green{background:var(--accent2);color:#fff}.btn-green:hover{background:#059669}
+.btn-warn{background:var(--warn);color:#000}.btn-warn:hover{background:#d97706}
+.btn-sm{padding:.35rem .85rem;font-size:.8rem}
+
+/* HERO */
+.hero{text-align:center;padding:5rem 1.5rem 3rem}
+.hero h1{font-size:clamp(1.9rem,5vw,3.4rem);font-weight:900;line-height:1.1;margin-bottom:1rem}
+.hero h1 span{background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:1.05rem;color:var(--muted);max-width:500px;margin:0 auto 2rem;line-height:1.65}
+.badge{display:inline-flex;align-items:center;gap:.4rem;background:rgba(124,58,237,.15);border:1px solid rgba(124,58,237,.3);color:#a78bfa;padding:.3rem .9rem;border-radius:999px;font-size:.78rem;font-weight:700;margin-bottom:1.5rem}
+.badge::before{content:'';width:7px;height:7px;background:#10b981;border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hero-btns{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+
+/* STEPS */
+.steps{display:flex;justify-content:center;gap:1rem;flex-wrap:wrap;max-width:750px;margin:0 auto 1rem}
+.step{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.2rem;text-align:center;flex:1;min-width:150px}
+.step-icon{font-size:1.7rem;margin-bottom:.4rem}
+.step h3{font-size:.82rem;font-weight:800;margin-bottom:.25rem}
+.step p{font-size:.75rem;color:var(--muted);line-height:1.4}
+
+/* BOOKS */
+section{max-width:1100px;margin:0 auto;padding:2.5rem 1.5rem}
+section h2{font-size:1.5rem;font-weight:800;margin-bottom:.4rem}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:1.5rem}
+.books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1.2rem}
+.book-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:all .25s}
+.book-card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 8px 28px rgba(124,58,237,.18)}
+.book-cover{width:100%;aspect-ratio:2/3;background:linear-gradient(135deg,#1e1e2e,#2a1a4e);display:flex;align-items:center;justify-content:center;font-size:4rem;position:relative;overflow:hidden}
+.book-cover img{width:100%;height:100%;object-fit:cover}
+.book-cover .pdf-chip{position:absolute;top:.5rem;right:.5rem;background:rgba(245,158,11,.9);color:#000;font-size:.65rem;font-weight:800;padding:.2rem .5rem;border-radius:4px}
+.book-body{padding:.9rem}
+.book-body h3{font-size:.9rem;font-weight:700;line-height:1.3;margin-bottom:.35rem}
+.book-meta{font-size:.72rem;color:var(--muted);margin-bottom:.75rem}
+.book-actions{display:flex;flex-direction:column;gap:.45rem}
+.btn-pdf{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:var(--warn);border-radius:8px;padding:.45rem;font-size:.8rem;font-weight:700;cursor:pointer;text-align:center;transition:all .2s;text-decoration:none;display:block}
+.btn-pdf:hover{background:rgba(245,158,11,.22)}
+.btn-pdf-locked{background:rgba(136,136,170,.07);border:1px solid rgba(136,136,170,.2);color:var(--muted);border-radius:8px;padding:.45rem;font-size:.8rem;font-weight:700;text-align:center;cursor:pointer;display:block}
+.btn-pdf-locked:hover{border-color:var(--accent);color:var(--accent)}
+.btn-audio{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.45rem;font-size:.8rem;font-weight:700;cursor:pointer;text-align:center;transition:all .2s}
+.btn-audio:hover{background:#6d28d9}
+.btn-audio-locked{background:rgba(136,136,170,.12);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:.45rem;font-size:.8rem;font-weight:700;text-align:center;cursor:not-allowed;display:block}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px);padding:1rem}
+.overlay.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.75rem;width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
+.modal-close{float:right;background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;margin-top:-4px}
+.modal h2{font-size:1.25rem;font-weight:800;margin-bottom:.25rem}
+.modal .hint{color:var(--muted);font-size:.82rem;margin-bottom:1.1rem;line-height:1.5}
+
+/* SELECTED BOOK BANNER */
+.sel-banner{display:flex;align-items:center;gap:.75rem;background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);border-radius:10px;padding:.7rem;margin-bottom:1rem}
+.sel-thumb{width:44px;height:60px;border-radius:6px;object-fit:cover;background:#2a1a4e;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0}
+.sel-info span{font-size:.88rem;font-weight:700;display:block}
+.sel-info small{color:var(--muted);font-size:.75rem}
+
+/* TAB */
+.tab-toggle{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:3px;margin-bottom:1.1rem}
+.tab-btn{flex:1;padding:.45rem;border:none;background:transparent;color:var(--muted);font-size:.82rem;font-weight:700;border-radius:7px;cursor:pointer;transition:all .2s}
+.tab-btn.active{background:var(--accent);color:#fff}
+
+/* PLAN TOGGLE */
+.plan-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1.1rem}
+.plan-opt-btn{background:var(--bg);border:2px solid var(--border);border-radius:12px;padding:.8rem .6rem;cursor:pointer;transition:all .2s;text-align:center}
+.plan-opt-btn:hover{border-color:var(--border2)}
+.plan-opt-btn.active-free{border-color:var(--muted);background:rgba(136,136,170,.08)}
+.plan-opt-btn.active-paid{border-color:var(--accent);background:rgba(124,58,237,.1)}
+.plan-opt-btn .plan-name{font-size:.88rem;font-weight:800;display:block;margin-bottom:.25rem}
+.plan-opt-btn .plan-desc{font-size:.7rem;color:var(--muted);line-height:1.4}
+.plan-opt-btn.active-paid .plan-name{color:#a78bfa}
+.plan-opt-btn.active-free .plan-name{color:var(--muted)}
+
+/* FORM */
+.fg{margin-bottom:.85rem}
+label{display:block;font-size:.77rem;font-weight:700;color:var(--muted);margin-bottom:.35rem}
+label .req{color:var(--danger)}
+input,select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.6rem .85rem;color:var(--text);font-size:.9rem;transition:border .2s}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+
+/* SCHEDULES */
+.sched-label{font-size:.77rem;font-weight:700;color:var(--muted);margin-bottom:.5rem;display:block}
+.sched-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.sched-opt{position:relative}
+.sched-opt input{position:absolute;opacity:0;width:0;height:0}
+.sched-opt label{display:flex;flex-direction:column;align-items:center;gap:.2rem;background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:.6rem .2rem;cursor:pointer;transition:all .2s;text-align:center}
+.sched-opt label .time{font-size:.95rem;font-weight:900;color:var(--text)}
+.sched-opt label .period{font-size:.65rem;color:var(--muted);font-weight:600}
+.sched-opt label .icon{font-size:1.1rem}
+.sched-opt input:checked+label{border-color:var(--accent2);background:rgba(16,185,129,.1)}
+.sched-opt input:checked+label .time{color:var(--accent2)}
+.sched-opt.locked label{cursor:not-allowed;opacity:.45}
+
+/* INFO BOXES */
+.info-box{border-radius:10px;padding:.85rem;margin-bottom:.85rem}
+.info-box-green{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.25)}
+.info-box-green .box-title{font-size:.82rem;font-weight:800;color:var(--accent2);margin-bottom:.4rem}
+.info-box-amber{background:rgba(124,58,237,.07);border:1px solid rgba(124,58,237,.25)}
+.info-box-amber .box-title{font-size:.82rem;font-weight:800;color:#a78bfa;margin-bottom:.4rem}
+.info-box-warn{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.25)}
+.info-box-warn .box-title{font-size:.82rem;font-weight:800;color:var(--warn);margin-bottom:.4rem}
+.info-box p{font-size:.78rem;color:var(--muted);line-height:1.5}
+.terms-box{background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.2);border-radius:10px;padding:.85rem;margin-bottom:.85rem}
+.terms-box .t-title{font-size:.82rem;font-weight:800;color:#fca5a5;margin-bottom:.4rem}
+.terms-box p{font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:.6rem}
+.checkbox-row{display:flex;align-items:flex-start;gap:.6rem;cursor:pointer}
+.checkbox-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex-shrink:0;margin-top:1px;cursor:pointer}
+.checkbox-row span{font-size:.8rem;line-height:1.45;color:var(--text)}
+
+/* WHATSAPP STEP */
+.wa-step{background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:1.5rem;text-align:center}
+.wa-step .wa-icon{font-size:3.5rem;margin-bottom:.75rem}
+.wa-step h3{font-size:1.1rem;font-weight:800;margin-bottom:.5rem}
+.wa-step p{font-size:.88rem;color:var(--muted);line-height:1.6;margin-bottom:1rem}
+.wa-step .wa-number{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.5rem 1rem;font-family:monospace;font-size:1rem;font-weight:700;color:var(--accent2);margin:.5rem 0 .75rem;display:block}
+.wa-step .wa-msg-box{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:.6rem .9rem;font-size:.88rem;color:var(--accent2);margin-bottom:.75rem}
+
+/* PENDING STEP */
+.pending-step{background:var(--card2);border:1px solid rgba(245,158,11,.3);border-radius:16px;padding:2rem;text-align:center}
+.pending-step .p-icon{font-size:3.5rem;margin-bottom:.75rem}
+.pending-step h3{font-size:1.15rem;font-weight:800;margin-bottom:.65rem;color:var(--warn)}
+.pending-step p{font-size:.88rem;color:var(--muted);line-height:1.7;margin-bottom:.6rem}
+.pending-step .p-email{display:inline-block;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:.35rem .85rem;font-family:monospace;font-size:.95rem;color:var(--warn);margin:.4rem 0 .8rem}
+
+/* DASHBOARD */
+#page-dash{display:none}
+.dash-hero{background:linear-gradient(135deg,rgba(124,58,237,.15),rgba(16,185,129,.1));border:1px solid var(--border);border-radius:18px;padding:1.75rem;margin-bottom:1.5rem;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem}
+.dash-hero h2{font-size:1.35rem;font-weight:800;margin-bottom:.3rem}
+.upgrade-banner{background:linear-gradient(135deg,rgba(124,58,237,.15),rgba(16,185,129,.1));border:1px solid rgba(124,58,237,.3);border-radius:14px;padding:1.1rem 1.25rem;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.upgrade-banner p{font-size:.88rem;color:var(--muted);flex:1}
+.upgrade-banner strong{color:var(--text)}
+.sub-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;display:flex;gap:1.1rem;align-items:flex-start;margin-bottom:1rem}
+.sub-cov{width:75px;height:105px;border-radius:8px;object-fit:cover;background:#2a1a4e;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
+.sub-info h3{font-size:1rem;font-weight:700;margin-bottom:.35rem}
+.prog-bar{height:7px;background:var(--border);border-radius:4px;overflow:hidden;margin:.5rem 0}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width .5s ease}
+.prog-lbl{font-size:.78rem;color:var(--muted)}
+.sched-pills{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+.sched-pill{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25);color:var(--accent2);font-size:.72rem;font-weight:700;padding:.2rem .6rem;border-radius:999px}
+
+/* PENDING PAGE */
+#page-pending{display:none}
+.pending-page-inner{max-width:500px;margin:0 auto;text-align:center;padding:5rem 1.5rem}
+.pending-page-inner .big-icon{font-size:5rem;margin-bottom:1.5rem}
+.pending-page-inner h2{font-size:1.6rem;font-weight:900;margin-bottom:.75rem;color:var(--warn)}
+.pending-page-inner p{font-size:1rem;color:var(--muted);line-height:1.7;margin-bottom:.75rem}
+.pending-timeline{display:flex;flex-direction:column;gap:.75rem;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.25rem;margin:1.5rem 0}
+.timeline-item{display:flex;gap:.75rem;align-items:flex-start}
+.timeline-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;flex-shrink:0;margin-top:1px}
+.timeline-dot.done{background:rgba(16,185,129,.2);color:var(--accent2)}
+.timeline-dot.wait{background:rgba(245,158,11,.15);color:var(--warn)}
+.timeline-dot.next{background:rgba(136,136,170,.1);color:var(--muted)}
+.timeline-text{font-size:.88rem;line-height:1.5}
+.timeline-text strong{display:block;margin-bottom:.1rem}
+.timeline-text span{color:var(--muted);font-size:.82rem}
+
+/* SCHEDULE MODAL */
+.sched-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:300;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px);padding:1rem}
+.sched-overlay.active{display:flex}
+.sched-modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.75rem;width:100%;max-width:400px}
+.sched-modal h2{font-size:1.15rem;font-weight:800;margin-bottom:.25rem}
+.sched-modal .hint{color:var(--muted);font-size:.82rem;margin-bottom:1.25rem;line-height:1.5}
+.sched-book-info{display:flex;align-items:center;gap:.75rem;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);border-radius:10px;padding:.7rem;margin-bottom:1.2rem}
+.sched-book-cover{width:40px;height:56px;border-radius:6px;object-fit:cover;background:#2a1a4e;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0}
+.sched-book-info span{font-size:.9rem;font-weight:700}
+.sched-modal .sched-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-bottom:1.25rem}
+.sched-modal .sched-opt label{display:flex;flex-direction:column;align-items:center;gap:.2rem;background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:.65rem .2rem;cursor:pointer;transition:all .2s;text-align:center}
+.sched-modal .sched-opt label .time{font-size:.95rem;font-weight:900;color:var(--text)}
+.sched-modal .sched-opt label .period{font-size:.65rem;color:var(--muted);font-weight:600}
+.sched-modal .sched-opt label .icon{font-size:1.1rem}
+.sched-modal .sched-opt input{position:absolute;opacity:0;width:0;height:0}
+.sched-modal .sched-opt{position:relative}
+.sched-modal .sched-opt input:checked+label{border-color:var(--accent2);background:rgba(16,185,129,.1)}
+.sched-modal .sched-opt input:checked+label .time{color:var(--accent2)}
+.free-sched-note{font-size:.75rem;color:var(--muted);margin-bottom:.85rem;padding:.6rem .85rem;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:8px;line-height:1.5}
+
+/* LOADING */
+.spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:2rem auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ERROR/TOAST */
+.err{color:var(--danger);font-size:.8rem;margin-top:.4rem;display:none}
+.err.show{display:block}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#1e1e2e;border:1px solid var(--border);border-radius:12px;padding:.85rem 1.1rem;font-size:.88rem;z-index:999;transform:translateY(100px);opacity:0;transition:all .3s;max-width:300px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{border-left:3px solid var(--accent2)}
+.toast.error{border-left:3px solid var(--danger)}
+
+footer{text-align:center;padding:2rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--border);margin-top:3rem}
+@media(max-width:600px){nav{padding:.75rem 1rem}.hero{padding:3rem 1rem 2rem}.books-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.sched-grid{grid-template-columns:repeat(2,1fr)}.sub-card{flex-direction:column}.plan-toggle{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">📚 AudioLivro Todo Dia</div>
+  <div class="nav-r" id="nav-guest">
+    <button class="btn btn-outline btn-sm" onclick="openModal('login')">Entrar</button>
+    <button class="btn btn-primary btn-sm" onclick="openModal('register')">Começar grátis</button>
+  </div>
+  <div class="nav-r" id="nav-user" style="display:none">
+    <span id="nav-plan-chip"></span>
+    <span id="nav-name" style="color:var(--muted);font-size:.83rem"></span>
+    <button class="btn btn-outline btn-sm" onclick="goToDash()">Meu painel</button>
+    <button class="btn btn-outline btn-sm" onclick="logout()">Sair</button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div id="page-home">
+  <div class="hero">
+    <div class="badge">4x por dia direto no seu WhatsApp</div>
+    <h1>Os melhores livros<br><span>no seu WhatsApp todo dia</span></h1>
+    <p>Escolha um livro, baixe o PDF ou receba 10 minutos de áudio por dia. Simples assim.</p>
+    <div class="hero-btns">
+      <button class="btn btn-primary" style="font-size:.95rem;padding:.7rem 1.8rem" onclick="openModal('register')">Quero começar grátis →</button>
+      <a href="https://creativesistema.mycartpanda.com/checkout/210883760:1" target="_blank" class="btn btn-outline" style="font-size:.95rem;padding:.7rem 1.8rem">💎 Quero o plano completo</a>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step"><div class="step-icon">📖</div><h3>Escolha o livro</h3><p>Navegue pela capa e escolha o que quer ler ou ouvir</p></div>
+    <div class="step"><div class="step-icon">📄</div><h3>Baixe o PDF</h3><p>Faça download do livro completo em PDF</p></div>
+    <div class="step"><div class="step-icon">🎧</div><h3>Receba em áudio</h3><p>10 min de áudio por dia no WhatsApp</p></div>
+    <div class="step"><div class="step-icon">📱</div><h3>Escolha o horário</h3><p>Manhã, almoço, tarde ou noite</p></div>
+  </div>
+
+  <section>
+    <h2>Escolha seu audiolivro</h2>
+    <p class="sub">Baixe o PDF ou receba em áudio diário no WhatsApp</p>
+    <div class="books-grid" id="books-grid">
+      <div style="grid-column:1/-1"><div class="spinner"></div></div>
+    </div>
+  </section>
+</div>
+
+<!-- DASHBOARD (active/free) -->
+<div id="page-dash">
+  <section>
+    <div class="dash-hero">
+      <div>
+        <h2>Olá, <span id="dash-name">usuário</span>! 👋</h2>
+        <p style="color:var(--muted);font-size:.9rem">Acompanhe seu progresso</p>
+      </div>
+      <span id="dash-plan-badge"></span>
+    </div>
+
+    <!-- Banner upgrade (só para plano free) -->
+    <div class="upgrade-banner" id="upgrade-banner" style="display:none">
+      <p>🔒 <strong>Plano Grátis</strong> — 1 livro, 1 horário, sem PDF. Assine por <strong style="color:var(--text)">R$ 47/mês</strong> e tenha acesso completo por 6 meses.</p>
+      <a href="https://creativesistema.mycartpanda.com/checkout/210883760:1" target="_blank" class="btn btn-primary btn-sm">Assinar agora →</a>
+    </div>
+
+    <h2 style="margin-bottom:1rem">Minha assinatura</h2>
+    <div id="dash-content"><div class="spinner"></div></div>
+
+    <div style="margin-top:2.5rem">
+      <h2 style="margin-bottom:.4rem">Escolher livro</h2>
+      <p class="sub" id="dash-grid-sub">Clique em "Receber em áudio" para escolher</p>
+      <div class="books-grid" id="dash-grid"><div class="spinner"></div></div>
+    </div>
+  </section>
+</div>
+
+<!-- PENDING PAGE -->
+<div id="page-pending">
+  <div class="pending-page-inner">
+    <div class="big-icon">⏳</div>
+    <h2>Aguardando aprovação</h2>
+    <p>Sua solicitação de acesso foi recebida! Em breve um administrador irá revisar e liberar sua conta.</p>
+    <p>Você receberá um <strong style="color:var(--text)">e-mail de confirmação</strong> assim que seu acesso for aprovado — com as instruções para entrar.</p>
+
+    <div class="pending-timeline">
+      <div class="timeline-item">
+        <div class="timeline-dot done">✓</div>
+        <div class="timeline-text"><strong>Cadastro realizado</strong><span>Seus dados foram salvos com sucesso</span></div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot wait">⏳</div>
+        <div class="timeline-text"><strong>Aguardando aprovação</strong><span>O administrador irá liberar seu acesso em breve</span></div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot next">→</div>
+        <div class="timeline-text"><strong>E-mail de confirmação</strong><span>Você receberá uma notificação no e-mail cadastrado</span></div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-dot next">🎧</div>
+        <div class="timeline-text"><strong>Acesso liberado!</strong><span>Entre com seu e-mail e senha e escolha seu livro</span></div>
+      </div>
+    </div>
+
+    <p style="font-size:.82rem">Cadastrado com: <strong id="pending-email" style="color:#a78bfa"></strong></p>
+    <button class="btn btn-outline btn-sm" style="margin-top:1.5rem" onclick="logout()">Sair</button>
+  </div>
+</div>
+
+<!-- MODAL AUTH -->
+<div class="overlay" id="overlay" onclick="bgClose(event)">
+<div class="modal" id="modal-auth">
+  <button class="modal-close" onclick="closeModal()">✕</button>
+
+  <!-- Step 0: Auth -->
+  <div id="step-auth">
+    <div id="sel-banner" style="display:none">
+      <div class="sel-banner">
+        <div class="sel-thumb" id="sel-thumb">📚</div>
+        <div class="sel-info">
+          <span id="sel-title">Título</span>
+          <small>Receber em áudio no WhatsApp</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-toggle">
+      <button class="tab-btn active" id="tab-reg" onclick="setTab('register')">Criar conta</button>
+      <button class="tab-btn" id="tab-log" onclick="setTab('login')">Entrar</button>
+    </div>
+
+    <!-- CADASTRO -->
+    <div id="f-register">
+      <h2>Criar conta grátis</h2>
+      <p class="hint">Comece grátis agora. Para acesso completo, <a href="https://creativesistema.mycartpanda.com/checkout/210883760:1" target="_blank" style="color:#a78bfa;text-decoration:none;font-weight:700">assine o plano completo →</a></p>
+
+      <div class="form-row">
+        <div class="fg"><label>Nome <span class="req">*</span></label><input id="r-name" type="text" placeholder="João Silva"></div>
+        <div class="fg">
+          <label>WhatsApp <span class="req">*</span></label>
+          <input id="r-phone" type="tel" placeholder="5511999999999">
+        </div>
+      </div>
+      <div class="fg"><label>E-mail <span class="req">*</span></label><input id="r-email" type="email" placeholder="joao@email.com"></div>
+      <div class="fg" id="pass-field"><label>Senha <span class="req">*</span></label><input id="r-pass" type="password" placeholder="Mínimo 6 caracteres"></div>
+
+      <!-- Aviso WhatsApp (só plano grátis) -->
+      <div class="info-box info-box-green" id="wa-warning-box">
+        <div class="box-title">📱 Importante — para não bloquear o WhatsApp</div>
+        <p>Após o cadastro, você precisará enviar uma mensagem para nosso WhatsApp para liberar o recebimento dos áudios.</p>
+      </div>
+
+      <!-- Termos -->
+      <div class="terms-box">
+        <div class="t-title">⚠️ Termos de uso</div>
+        <p>Ao se cadastrar, você autoriza o recebimento de mensagens de áudio via WhatsApp no número informado.</p>
+        <label class="checkbox-row"><input type="checkbox" id="r-terms"><span>Li e aceito os termos, e autorizo o envio de áudios para meu WhatsApp</span></label>
+      </div>
+
+      <div class="err" id="r-err"></div>
+      <button class="btn btn-primary" style="width:100%;padding:.7rem;margin-top:.25rem" id="r-btn" onclick="doRegister()">Criar conta →</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="f-login" style="display:none">
+      <h2>Entrar</h2>
+      <p class="hint">Bem-vindo de volta!</p>
+      <div class="fg"><label>E-mail</label><input id="l-email" type="email" placeholder="joao@email.com"></div>
+      <div class="fg"><label>Senha</label><input id="l-pass" type="password" placeholder="Sua senha"></div>
+      <div class="err" id="l-err"></div>
+      <button class="btn btn-primary" style="width:100%;padding:.7rem;margin-top:.25rem" id="l-btn" onclick="doLogin()">Entrar</button>
+    </div>
+  </div>
+
+  <!-- Step 1: WhatsApp activation (plano free) -->
+  <div id="step-wa" style="display:none">
+    <div class="wa-step">
+      <div class="wa-icon">📱</div>
+      <h3>Um último passo importante!</h3>
+      <p>Para garantir que você vai receber os áudios, <strong>envie agora</strong> a mensagem abaixo para o nosso WhatsApp.</p>
+      <span class="wa-number" id="wa-number">5511999999999</span>
+      <div class="wa-msg-box" id="wa-msg">Olá! Quero receber os audiolivros. 👍</div>
+      <a id="wa-link" href="#" target="_blank" class="btn btn-green" style="width:100%;justify-content:center;padding:.75rem;margin-bottom:.75rem;font-size:.95rem">
+        📲 Abrir WhatsApp e enviar mensagem
+      </a>
+      <button class="btn btn-outline" style="width:100%;padding:.6rem" onclick="finishSetup()">Já enviei, ir para meu painel →</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Pending (plano pago) -->
+  <div id="step-pending" style="display:none">
+    <div class="pending-step">
+      <div class="p-icon">⏳</div>
+      <h3>Solicitação enviada!</h3>
+      <p>Seus dados foram salvos. Quando o administrador aprovar sua conta, você receberá um e-mail em:</p>
+      <span class="p-email" id="step-pending-email"></span>
+      <p>com as instruções para acessar o sistema.</p>
+      <button class="btn btn-outline btn-sm" style="margin-top:.5rem;width:100%" onclick="closeModal()">Entendido, fechar</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- MODAL SELEÇÃO DE HORÁRIOS (usuário já logado) -->
+<div class="sched-overlay" id="sched-overlay" onclick="schedBgClose(event)">
+  <div class="sched-modal">
+    <h2>📅 Escolha seus horários</h2>
+    <p class="hint">Selecione quando quer receber os áudios no WhatsApp. Você pode alterar depois no painel.</p>
+
+    <div class="sched-book-info">
+      <div class="sched-book-cover" id="sm-cover">📚</div>
+      <span id="sm-title">Título</span>
+    </div>
+
+    <div id="free-sched-note" class="free-sched-note" style="display:none">
+      ⚠️ <strong>Plano Grátis:</strong> escolha apenas 1 horário. Faça upgrade para receber nos 4 horários.
+    </div>
+
+    <div class="sched-grid">
+      <div class="sched-opt"><input type="checkbox" id="sm-06" value="06"><label for="sm-06"><span class="icon">🌅</span><span class="time">06h</span><span class="period">Manhã</span></label></div>
+      <div class="sched-opt"><input type="checkbox" id="sm-11" value="11"><label for="sm-11"><span class="icon">☀️</span><span class="time">11h</span><span class="period">Almoço</span></label></div>
+      <div class="sched-opt"><input type="checkbox" id="sm-17" value="17"><label for="sm-17"><span class="icon">🌤️</span><span class="time">17h</span><span class="period">Tarde</span></label></div>
+      <div class="sched-opt"><input type="checkbox" id="sm-21" value="21"><label for="sm-21"><span class="icon">🌙</span><span class="time">21h</span><span class="period">Noite</span></label></div>
+    </div>
+
+    <div style="display:flex;gap:.65rem">
+      <button class="btn btn-outline" style="flex:1;padding:.65rem" onclick="closeSchedModal()">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2;padding:.65rem" id="sm-confirm-btn" onclick="confirmSchedule()">🎧 Confirmar e assinar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <p>📚 AudioLivro Todo Dia — Conhecimento no seu WhatsApp, todo dia.</p>
+  <p style="margin-top:.5rem"><a href="admin.html" style="color:var(--muted);font-size:.75rem;text-decoration:none">Área restrita</a></p>
+</footer>
+
+<script>
+const SB_URL='https://vmpymlqqbgfkmuvloqck.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcHltbHFxYmdma211dmxvcWNrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4OTU2ODcsImV4cCI6MjA5NjQ3MTY4N30.ry8iKkcOMh2qWHZpme7zIkqQNrT-RtzZZ-MnBMk-Jlc';
+const {createClient}=supabase;
+const db=createClient(SB_URL,SB_KEY);
+
+let user=null, selBook=null, waNumber='5511999999999', waMsg='Olá! Quero receber os audiolivros. 👍';
+let currentPlan='free'; // 'free' | 'pending' | 'active'
+let registerPlan='free'; // plano selecionado no form de cadastro
+
+async function init(){
+  const {data:{session}}=await db.auth.getSession();
+  if(session){user=session.user; await applySession();}
+  loadBooks();
+  loadConfig();
+}
+
+async function loadConfig(){
+  const {data}=await db.from('app_config').select('key,value');
+  if(!data) return;
+  const cfg=Object.fromEntries(data.map(r=>[r.key,r.value]));
+  if(cfg.whatsapp_number) waNumber=cfg.whatsapp_number;
+  if(cfg.whatsapp_message) waMsg=cfg.whatsapp_message;
+}
+
+async function applySession(){
+  document.getElementById('nav-guest').style.display='none';
+  document.getElementById('nav-user').style.display='flex';
+  const {data:p}=await db.from('profiles').select('name,is_admin,plan').eq('id',user.id).single();
+  if(p){
+    currentPlan=p.plan||'free';
+    document.getElementById('nav-name').textContent=p.name;
+    // Plan chip
+    const chip=document.getElementById('nav-plan-chip');
+    const labels={free:'Grátis',pending:'Aguardando',active:'Ativo'};
+    chip.className=`plan-chip ${currentPlan}`;
+    chip.textContent=labels[currentPlan]||currentPlan;
+    if(p.is_admin){
+      const a=document.createElement('a');a.href='admin.html';
+      a.className='btn btn-sm';a.style.cssText='background:#f59e0b;color:#000;text-decoration:none';
+      a.textContent='⚙ Admin';
+      document.getElementById('nav-user').insertBefore(a,document.getElementById('nav-user').firstChild);
+    }
+  }
+  // Redirect based on plan
+  if(currentPlan==='pending'){
+    showPendingPage();
+  } else {
+    showDash();
+  }
+}
+
+function goToDash(){
+  if(currentPlan==='pending') showPendingPage();
+  else showDash();
+}
+
+/* ── PLANO NO FORM ─────────────────── */
+function setPlan(plan){
+  registerPlan=plan;
+  document.getElementById('btn-plan-free').className='plan-opt-btn'+(plan==='free'?' active-free':'');
+  document.getElementById('btn-plan-paid').className='plan-opt-btn'+(plan==='paid'?' active-paid':'');
+
+  const isPaid=plan==='paid';
+  document.getElementById('paid-email-warning').style.display=isPaid?'block':'none';
+  document.getElementById('wa-warning-box').style.display=isPaid?'none':'block';
+  document.getElementById('r-btn').textContent=isPaid?'Solicitar acesso →':'Criar conta →';
+}
+
+function openRegisterPaid(){
+  window.open('https://creativesistema.mycartpanda.com/checkout/210883760:1','_blank');
+}
+
+/* ── LIVROS ─────────────────────────────── */
+async function loadBooks(){
+  const {data}=await db.from('books').select('*').eq('active',true).order('created_at');
+  renderGrid(data||[],'books-grid',false);
+}
+
+function renderGrid(books,containerId,userLoggedIn,plan){
+  const g=document.getElementById(containerId);
+  if(!books.length){g.innerHTML='<p style="color:var(--muted);grid-column:1/-1;padding:2rem;text-align:center">Em breve novos livros!</p>';return;}
+
+  const isFree=userLoggedIn && plan==='free';
+  const isPending=userLoggedIn && plan==='pending';
+
+  g.innerHTML=books.map(b=>{
+    let pdfBtn='';
+    if(b.pdf_url){
+      if(isPending){
+        pdfBtn=`<span class="btn-pdf-locked" onclick="showToast('Aguardando aprovação de acesso.','error')">🔒 Aguardando aprovação</span>`;
+      } else if(isFree){
+        pdfBtn=`<span class="btn-pdf-locked" onclick="openRegisterPaid()">🔒 PDF — apenas assinantes</span>`;
+      } else {
+        pdfBtn=`<a href="${x(b.pdf_url)}" target="_blank" download class="btn-pdf">📄 Baixar PDF completo</a>`;
+      }
+    }
+
+    let audioBtn='';
+    if(isPending){
+      audioBtn=`<span class="btn-audio-locked">⏳ Aguardando aprovação</span>`;
+    } else {
+      audioBtn=`<button class="btn-audio" onclick="pickBook('${b.id}','${x(b.title)}','${b.cover_url||''}')">🎧 Receber em áudio no WhatsApp</button>`;
+    }
+
+    return `<div class="book-card">
+      <div class="book-cover">
+        ${b.cover_url?`<img src="${x(b.cover_url)}" alt="${x(b.title)}" loading="lazy">`:'📚'}
+        ${b.pdf_url?'<span class="pdf-chip">PDF</span>':''}
+      </div>
+      <div class="book-body">
+        <h3>${x(b.title)}</h3>
+        <div class="book-meta">${b.total_parts} partes de áudio</div>
+        <div class="book-actions">${pdfBtn}${audioBtn}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function x(s){return(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ── SELECIONAR LIVRO ───────────────────── */
+async function pickBook(id,title,cover){
+  selBook={id,title,cover};
+  const {data:{session}}=await db.auth.getSession();
+  if(session){
+    if(currentPlan==='pending'){showToast('Sua conta ainda aguarda aprovação.','error');return;}
+    if(currentPlan==='free'){
+      const {count}=await db.from('subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('active',true);
+      if(count>0){
+        showToast('Plano grátis permite apenas 1 livro. Faça upgrade!','error');
+        openRegisterPaid();
+        return;
+      }
+    }
+    // Usuário logado → mostrar seletor de horários
+    openSchedModal(id,title,cover);
+    return;
+  }
+  // Não logado → abrir modal de cadastro
+  document.getElementById('sel-banner').style.display='block';
+  document.getElementById('sel-title').textContent=title;
+  document.getElementById('sel-thumb').innerHTML=cover?`<img src="${x(cover)}" style="width:44px;height:60px;object-fit:cover;border-radius:6px">`:'📚';
+  openModal('register');
+}
+
+/* ── MODAL DE HORÁRIOS ──────────────────── */
+let pendingBookId=null;
+
+function openSchedModal(id,title,cover){
+  pendingBookId=id;
+  document.getElementById('sm-title').textContent=title;
+  const cov=document.getElementById('sm-cover');
+  cov.innerHTML=cover?`<img src="${x(cover)}" style="width:40px;height:56px;object-fit:cover;border-radius:6px">`:'📚';
+
+  // Reset checkboxes — marcar 06h por padrão
+  ['sm-06','sm-11','sm-17','sm-21'].forEach((sid,i)=>{
+    const el=document.getElementById(sid);
+    el.checked=i===0;
+  });
+
+  // Nota para plano free
+  const note=document.getElementById('free-sched-note');
+  if(currentPlan==='free'){
+    note.style.display='block';
+    // Bloquear múltiplos para free
+    ['sm-11','sm-17','sm-21'].forEach(sid=>document.getElementById(sid).disabled=true);
+  } else {
+    note.style.display='none';
+    ['sm-11','sm-17','sm-21'].forEach(sid=>document.getElementById(sid).disabled=false);
+  }
+
+  document.getElementById('sched-overlay').classList.add('active');
+}
+
+function closeSchedModal(){
+  document.getElementById('sched-overlay').classList.remove('active');
+  pendingBookId=null;
+}
+
+function schedBgClose(e){if(e.target===e.currentTarget)closeSchedModal();}
+
+async function confirmSchedule(){
+  if(!pendingBookId) return;
+
+  const scheds=['sm-06','sm-11','sm-17','sm-21']
+    .filter(sid=>document.getElementById(sid).checked)
+    .map(sid=>sid.replace('sm-',''));
+
+  if(!scheds.length){showToast('Escolha pelo menos 1 horário.','error');return;}
+
+  const btn=document.getElementById('sm-confirm-btn');
+  btn.disabled=true;btn.textContent='Assinando...';
+
+  await subscribeBook(pendingBookId,scheds);
+
+  btn.disabled=false;btn.textContent='🎧 Confirmar e assinar';
+  closeSchedModal();
+}
+
+/* ── MODAL ──────────────────────────────── */
+function openModal(tab){
+  document.getElementById('overlay').classList.add('active');
+  document.getElementById('step-auth').style.display='block';
+  document.getElementById('step-wa').style.display='none';
+  document.getElementById('step-pending').style.display='none';
+  setTab(tab);
+  // Resetar plano para free no modal
+  if(tab==='register' && registerPlan!=='paid') setPlan('free');
+}
+function closeModal(){
+  document.getElementById('overlay').classList.remove('active');
+  registerPlan='free';
+}
+function bgClose(e){if(e.target===e.currentTarget)closeModal();}
+function setTab(t){
+  document.getElementById('f-register').style.display=t==='register'?'block':'none';
+  document.getElementById('f-login').style.display=t==='login'?'block':'none';
+  document.getElementById('tab-reg').classList.toggle('active',t==='register');
+  document.getElementById('tab-log').classList.toggle('active',t==='login');
+}
+
+/* ── CADASTRO ───────────────────────────── */
+async function doRegister(){
+  const name=document.getElementById('r-name').value.trim();
+  const phone=document.getElementById('r-phone').value.trim().replace(/\D/g,'');
+  const email=document.getElementById('r-email').value.trim();
+  const pass=document.getElementById('r-pass').value;
+  const terms=document.getElementById('r-terms').checked;
+  const err=document.getElementById('r-err');
+  err.classList.remove('show');
+
+  if(!name) return showErr(err,'Informe seu nome.');
+  if(!phone||phone.length<10) return showErr(err,'WhatsApp inválido. Ex: 5511999999999');
+  if(!email) return showErr(err,'Informe seu e-mail.');
+  if(pass.length<6) return showErr(err,'Senha deve ter mínimo 6 caracteres.');
+  if(!terms) return showErr(err,'Você precisa aceitar os termos para continuar.');
+
+  const btn=document.getElementById('r-btn');
+  btn.disabled=true; btn.textContent='Aguarde...';
+
+  const plan=registerPlan; // 'free' ou 'pending'
+
+  const {data,error}=await db.auth.signUp({email,password:pass});
+  if(error){
+    btn.disabled=false;btn.textContent=plan==='paid'?'Solicitar acesso →':'Criar conta →';
+    return showErr(err,error.message==='User already registered'?'Este e-mail já está cadastrado. Faça login.':error.message);
+  }
+
+  const uid=data.user?.id;
+  if(uid){
+    await db.from('profiles').insert({id:uid,name,phone,plan,pending_since:plan==='pending'?new Date().toISOString():null});
+    user=data.user;
+    await applySession();
+    document.getElementById('nav-guest').style.display='none';
+    document.getElementById('nav-user').style.display='flex';
+  }
+
+  btn.disabled=false; btn.textContent=plan==='paid'?'Solicitar acesso →':'Criar conta →';
+
+  if(plan==='pending'){
+    // Mostrar step de pendente dentro do modal
+    document.getElementById('step-auth').style.display='none';
+    document.getElementById('step-pending').style.display='block';
+    document.getElementById('step-pending-email').textContent=email;
+  } else {
+    // Plano free: mostrar step WhatsApp, depois abrirá seletor de horários se tiver livro selecionado
+    showWaStep();
+  }
+}
+
+/* ── FINISH SETUP → abre seletor horário se tem livro ── */
+
+/* ── LOGIN ──────────────────────────────── */
+async function doLogin(){
+  const email=document.getElementById('l-email').value.trim();
+  const pass=document.getElementById('l-pass').value;
+  const err=document.getElementById('l-err');
+  err.classList.remove('show');
+  if(!email||!pass) return showErr(err,'Preencha e-mail e senha.');
+
+  const btn=document.getElementById('l-btn');
+  btn.disabled=true; btn.textContent='Entrando...';
+
+  const {data,error}=await db.auth.signInWithPassword({email,password:pass});
+  btn.disabled=false; btn.textContent='Entrar';
+  if(error) return showErr(err,'E-mail ou senha incorretos.');
+
+  user=data.user;
+  await applySession();
+  closeModal();
+
+  if(currentPlan==='pending'){
+    showPendingPage();
+    return;
+  }
+  if(selBook){
+    await subscribeBook(selBook.id);
+    return;
+  }
+  showToast('Bem-vindo de volta! 👋','success');
+}
+
+/* ── STEP WHATSAPP ──────────────────────── */
+function showWaStep(){
+  document.getElementById('step-auth').style.display='none';
+  document.getElementById('step-wa').style.display='block';
+  document.getElementById('wa-number').textContent=waNumber;
+  document.getElementById('wa-msg').textContent=waMsg;
+  const txt=encodeURIComponent(waMsg);
+  document.getElementById('wa-link').href=`https://wa.me/${waNumber.replace(/\D/g,'')}?text=${txt}`;
+}
+
+function finishSetup(){
+  closeModal();
+  if(selBook){
+    // Abrir seletor de horários para o livro escolhido
+    openSchedModal(selBook.id,selBook.title,selBook.cover);
+  } else {
+    showToast('Tudo certo! Escolha um livro para começar 🎧','success');
+    showDash();
+  }
+}
+
+/* ── PENDING PAGE ───────────────────────── */
+function showPendingPage(){
+  document.getElementById('page-home').style.display='none';
+  document.getElementById('page-dash').style.display='none';
+  document.getElementById('page-pending').style.display='block';
+  if(user?.email) document.getElementById('pending-email').textContent=user.email;
+}
+
+/* ── ASSINAR LIVRO ──────────────────────── */
+async function subscribeBook(bookId, scheds){
+  if(!user) return;
+  if(currentPlan==='pending'){showToast('Aguardando aprovação do seu acesso.','error');return;}
+
+  // Horários: recebe do modal ou do form de cadastro
+  if(!scheds || !scheds.length){
+    scheds=['06','11','17','21'].filter(h=>{const el=document.getElementById('s'+h);return el?el.checked:false});
+    if(!scheds.length) scheds=['06'];
+  }
+
+  // Desativar assinatura anterior
+  await db.from('subscriptions').update({active:false}).eq('user_id',user.id).eq('active',true);
+
+  const {error}=await db.from('subscriptions').upsert(
+    {user_id:user.id,book_id:bookId,current_part:1,active:true,schedules:scheds},
+    {onConflict:'user_id,book_id'}
+  );
+  if(error){showToast('Erro ao assinar. Tente novamente.','error');return;}
+  closeModal();
+  showToast('Livro selecionado! Aguarde os áudios nos horários escolhidos 🎧','success');
+  showDash();
+}
+
+/* ── DASHBOARD ──────────────────────────── */
+async function showDash(){
+  document.getElementById('page-home').style.display='none';
+  document.getElementById('page-dash').style.display='block';
+  document.getElementById('page-pending').style.display='none';
+
+  const {data:p}=await db.from('profiles').select('name,plan').eq('id',user.id).single();
+  const planNow=p?.plan||'free';
+  currentPlan=planNow;
+
+  document.getElementById('dash-name').textContent=(p?.name||'usuário').split(' ')[0];
+
+  // Badge de plano
+  const badge=document.getElementById('dash-plan-badge');
+  const labels={free:'🆓 Plano Grátis',pending:'⏳ Aguardando',active:'💎 Assinante Ativo'};
+  badge.className=`plan-chip ${planNow}`;
+  badge.textContent=labels[planNow]||planNow;
+
+  // Upgrade banner
+  document.getElementById('upgrade-banner').style.display=planNow==='free'?'flex':'none';
+
+  if(planNow==='pending'){showPendingPage();return;}
+
+  const {data:sub}=await db.from('subscriptions')
+    .select('*,books(*)')
+    .eq('user_id',user.id).eq('active',true)
+    .order('created_at',{ascending:false}).limit(1).maybeSingle();
+
+  const el=document.getElementById('dash-content');
+  if(!sub){
+    el.innerHTML=`<div style="text-align:center;padding:2.5rem;color:var(--muted)"><div style="font-size:2.5rem;margin-bottom:.75rem">📚</div><p style="color:var(--text);font-weight:700;margin-bottom:.4rem">Nenhum livro ativo</p><p>Escolha um audiolivro abaixo</p></div>`;
+  } else {
+    const b=sub.books; const pct=Math.round((sub.current_part/b.total_parts)*100);
+    const schedMap={'06':'🌅 06h Manhã','11':'☀️ 11h Almoço','17':'🌤️ 17h Tarde','21':'🌙 21h Noite'};
+    el.innerHTML=`<div class="sub-card">
+      <div class="sub-cov">${b.cover_url?`<img src="${x(b.cover_url)}" style="width:75px;height:105px;object-fit:cover;border-radius:8px">`:'📚'}</div>
+      <div class="sub-info">
+        <h3>${x(b.title)}</h3>
+        <div class="prog-lbl">Parte ${sub.current_part} de ${b.total_parts} — ${pct}% concluído</div>
+        <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+        <div class="prog-lbl" style="margin-top:.3rem">Horários de envio:</div>
+        <div class="sched-pills">${(sub.schedules||['06']).map(h=>`<span class="sched-pill">${schedMap[h]||h+'h'}</span>`).join('')}</div>
+        <button class="btn btn-outline btn-sm" style="margin-top:.9rem" onclick="cancelSub('${sub.id}')">Cancelar assinatura</button>
+      </div>
+    </div>`;
+  }
+
+  const isActive=planNow==='active';
+  document.getElementById('dash-grid-sub').textContent=planNow==='free'
+    ? 'Plano grátis: 1 livro ativo. Upgrade para ilimitados.'
+    : 'Clique em "Receber em áudio" para trocar';
+
+  const {data:books}=await db.from('books').select('*').eq('active',true).order('created_at');
+  renderGrid(books||[],'dash-grid',true,planNow);
+}
+
+async function cancelSub(id){
+  if(!confirm('Cancelar esta assinatura?')) return;
+  await db.from('subscriptions').update({active:false}).eq('id',id);
+  showToast('Assinatura cancelada.','success');
+  showDash();
+}
+
+/* ── LOGOUT ─────────────────────────────── */
+async function logout(){
+  await db.auth.signOut(); user=null; selBook=null; currentPlan='free';
+  document.getElementById('nav-guest').style.display='flex';
+  document.getElementById('nav-user').style.display='none';
+  document.getElementById('page-dash').style.display='none';
+  document.getElementById('page-pending').style.display='none';
+  document.getElementById('page-home').style.display='block';
+}
+
+/* ── UTILS ──────────────────────────────── */
+function showErr(el,msg){el.textContent=msg;el.classList.add('show');}
+let _tt;
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');t.textContent=msg;t.className=`toast show ${type}`;
+  clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),4200);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter') return;
+  const ov=document.getElementById('overlay');
+  if(!ov.classList.contains('active')) return;
+  if(document.getElementById('f-login').style.display!=='none') doLogin();
+  else doRegister();
+});
+
+init();
+</script>
+</body>
+</html>

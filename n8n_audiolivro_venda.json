@@ -1,0 +1,292 @@
+{
+  "name": "AudioLivro – Venda → Criar Acesso",
+  "nodes": [
+
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "audiolivro-venda",
+        "options": {
+          "responseMode": "responseNode"
+        }
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000001",
+      "name": "🛒 Webhook de Venda",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 400],
+      "webhookId": "audiolivro-venda",
+      "notes": "URL do Webhook: https://SEU-N8N/webhook/audiolivro-venda\nConfigure este URL como webhook de notificação de compra na sua plataforma (Hotmart, Kiwify, etc)."
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────────\n// CONFIGURAÇÃO: dados do seu Supabase e site\n// ─────────────────────────────────────────────────────────────────\nconst SUPABASE_URL      = 'https://vmpymlqqbgfkmuvloqck.supabase.co';\nconst SUPABASE_SERVICE_KEY = 'SEU-SERVICE-ROLE-KEY-AQUI';\n// Encontre em: Supabase Dashboard → Settings → API → service_role (secret)\n// ⚠️ NUNCA exponha esta chave publicamente\n\nconst SITE_URL = 'https://SEU-SITE.COM/index.html';\n// Substitua pela URL real do seu site index.html\n// ─────────────────────────────────────────────────────────────────\n\nconst body = $input.first().json.body || $input.first().json;\n\n// Detecta automaticamente a plataforma pelo formato do payload\nlet nome = '', email = '', telefone = '';\n\n// ── HOTMART ──────────────────────────────────────────────────────\nif (body?.data?.buyer) {\n  nome     = body.data.buyer.name || '';\n  email    = body.data.buyer.email || '';\n  telefone = body.data.buyer.checkout_phone || body.data.buyer.phone || '';\n  console.log('📦 Plataforma detectada: Hotmart');\n}\n// ── KIWIFY ───────────────────────────────────────────────────────\nelse if (body?.Customer) {\n  nome     = body.Customer.full_name || body.Customer.name || '';\n  email    = body.Customer.email || '';\n  telefone = body.Customer.phone || body.Customer.mobile || '';\n  console.log('📦 Plataforma detectada: Kiwify');\n}\n// ── MONETIZZE ────────────────────────────────────────────────────\nelse if (body?.comprador) {\n  nome     = body.comprador.nome || '';\n  email    = body.comprador.email || '';\n  telefone = body.comprador.fone || '';\n  console.log('📦 Plataforma detectada: Monetizze');\n}\n// ── PERFECTPAY / EDUZZ ───────────────────────────────────────────\nelse if (body?.client_name || body?.client_email) {\n  nome     = body.client_name || '';\n  email    = body.client_email || '';\n  telefone = body.client_cellphone || body.client_phone || '';\n  console.log('📦 Plataforma detectada: PerfectPay/Eduzz');\n}\n// ── GENÉRICO (qualquer plataforma ou teste manual) ───────────────\nelse {\n  nome     = body.name || body.nome || body.full_name || '';\n  email    = body.email || '';\n  telefone = body.phone || body.telefone || body.whatsapp || '';\n  console.log('📦 Plataforma: genérica/manual');\n}\n\n// Limpa e valida os dados\nnome     = String(nome).trim();\nemail    = String(email).trim().toLowerCase();\ntelefone = String(telefone).replace(/\\D/g, ''); // só números\n\nif (!email) {\n  throw new Error('❌ Email do comprador não encontrado no payload. Verifique o mapeamento da plataforma.');\n}\nif (!nome) {\n  nome = email.split('@')[0]; // usa parte antes do @ como fallback\n}\n\nconsole.log(`👤 Comprador: ${nome} | ${email} | Tel: ${telefone || 'não informado'}`);\n\nreturn [{\n  json: {\n    nome,\n    email,\n    telefone,\n    supabase_url: SUPABASE_URL,\n    supabase_service_key: SUPABASE_SERVICE_KEY,\n    site_url: SITE_URL\n  }\n}];"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000002",
+      "name": "⚙️ Config + Normalizar Dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 400]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// Gera uma senha segura de 10 caracteres\n// Sem caracteres confusos (0/O, 1/I/l)\nconst CHARS_MAIUSC  = 'ABCDEFGHJKMNPQRSTUVWXYZ';\nconst CHARS_MINUSC  = 'abcdefghjkmnpqrstuvwxyz';\nconst CHARS_NUMEROS = '23456789';\nconst CHARS_TODOS   = CHARS_MAIUSC + CHARS_MINUSC + CHARS_NUMEROS;\n\nfunction gerarSenha(tamanho = 10) {\n  let senha = '';\n  // Garante pelo menos 1 maiúscula, 1 minúscula e 1 número\n  senha += CHARS_MAIUSC[Math.floor(Math.random() * CHARS_MAIUSC.length)];\n  senha += CHARS_MINUSC[Math.floor(Math.random() * CHARS_MINUSC.length)];\n  senha += CHARS_NUMEROS[Math.floor(Math.random() * CHARS_NUMEROS.length)];\n  // Completa o restante\n  for (let i = 3; i < tamanho; i++) {\n    senha += CHARS_TODOS[Math.floor(Math.random() * CHARS_TODOS.length)];\n  }\n  // Embaralha para não ter padrão previsível\n  return senha.split('').sort(() => Math.random() - 0.5).join('');\n}\n\nconst senha = gerarSenha(10);\nconst dados = $input.first().json;\n\nconsole.log(`🔑 Senha gerada para ${dados.email}: ${senha}`);\n\nreturn [{\n  json: { ...dados, senha_gerada: senha }\n}];"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000003",
+      "name": "🔑 Gerar Senha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 400]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.supabase_url }}/auth/v1/admin/users",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{ $json.supabase_service_key }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $json.supabase_service_key }}" },
+            { "name": "Content-Type",  "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({\n  email: $json.email,\n  password: $json.senha_gerada,\n  email_confirm: true,\n  user_metadata: {\n    name: $json.nome\n  }\n}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000004",
+      "name": "👤 Criar Usuário no Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [860, 400]
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "cond-success",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 300,
+              "operator": { "type": "number", "operation": "lt" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000005",
+      "name": "✅ Criado com sucesso?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.1,
+      "position": [1080, 400]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// Extrai o user_id da resposta do Supabase\nconst httpResponse = $input.first().json;\nconst dados = $('🔑 Gerar Senha').item.json;\n\nconst userId = httpResponse.body?.id;\nif (!userId) {\n  throw new Error('❌ Não encontrei o user_id na resposta do Supabase: ' + JSON.stringify(httpResponse.body));\n}\n\nconsole.log(`✅ Usuário criado com ID: ${userId}`);\n\nreturn [{\n  json: {\n    ...dados,\n    user_id: userId\n  }\n}];"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000006",
+      "name": "📋 Extrair ID do Usuário",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 260]
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.supabase_url }}/rest/v1/profiles",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{ $json.supabase_service_key }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $json.supabase_service_key }}" },
+            { "name": "Content-Type",  "value": "application/json" },
+            { "name": "Prefer",        "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify({\n  id: $json.user_id,\n  name: $json.nome,\n  phone: $json.telefone || null,\n  is_admin: false\n}) }}",
+        "options": {}
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000007",
+      "name": "📝 Criar Perfil",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 260]
+    },
+
+    {
+      "parameters": {
+        "fromEmail": "SEU-EMAIL-REMETENTE@dominio.com",
+        "toEmail": "={{ $('📋 Extrair ID do Usuário').item.json.email }}",
+        "subject": "🎧 Seu acesso ao AudioLivro Todo Dia está pronto!",
+        "emailType": "html",
+        "html": "=<!DOCTYPE html>\n<html lang=\"pt-BR\">\n<head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head>\n<body style=\"margin:0;padding:0;background:#0b0b10;font-family:'Segoe UI',system-ui,sans-serif;\">\n<div style=\"max-width:580px;margin:0 auto;padding:40px 20px;\">\n\n  <!-- HEADER -->\n  <div style=\"text-align:center;margin-bottom:32px;\">\n    <div style=\"font-size:42px;margin-bottom:8px;\">🎧</div>\n    <h1 style=\"margin:0;font-size:24px;font-weight:900;background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent;\">AudioLivro Todo Dia</h1>\n  </div>\n\n  <!-- CARD PRINCIPAL -->\n  <div style=\"background:#1a1a28;border:1px solid #252535;border-radius:20px;padding:32px;margin-bottom:24px;\">\n    <h2 style=\"color:#f0f0f8;font-size:20px;margin:0 0 8px;\">Bem-vindo(a), {{ $('📋 Extrair ID do Usuário').item.json.nome }}! 👋</h2>\n    <p style=\"color:#8888aa;font-size:15px;margin:0 0 28px;line-height:1.6;\">Seu acesso está pronto. Use as credenciais abaixo para entrar no sistema e escolher seu primeiro livro.</p>\n\n    <!-- CREDENCIAIS -->\n    <div style=\"background:#0b0b10;border:1px solid #333350;border-radius:14px;padding:20px;margin-bottom:24px;\">\n      <div style=\"margin-bottom:16px;\">\n        <div style=\"font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8888aa;margin-bottom:6px;\">E-mail de acesso</div>\n        <div style=\"font-size:16px;font-weight:700;color:#a78bfa;font-family:monospace;\">{{ $('📋 Extrair ID do Usuário').item.json.email }}</div>\n      </div>\n      <div>\n        <div style=\"font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8888aa;margin-bottom:6px;\">Senha</div>\n        <div style=\"font-size:22px;font-weight:900;color:#f0f0f8;font-family:monospace;letter-spacing:.15em;\">{{ $('📋 Extrair ID do Usuário').item.json.senha_gerada }}</div>\n        <div style=\"font-size:12px;color:#666688;margin-top:4px;\">Você pode trocar a senha depois de entrar</div>\n      </div>\n    </div>\n\n    <!-- BOTÃO DE ACESSO -->\n    <a href=\"{{ $('📋 Extrair ID do Usuário').item.json.site_url }}\" style=\"display:block;text-align:center;background:linear-gradient(135deg,#7c3aed,#10b981);color:#fff;font-size:16px;font-weight:800;text-decoration:none;padding:14px 24px;border-radius:12px;\">Acessar o AudioLivro Todo Dia →</a>\n  </div>\n\n  <!-- PRÓXIMOS PASSOS -->\n  <div style=\"background:#1a1a28;border:1px solid #252535;border-radius:20px;padding:24px;margin-bottom:24px;\">\n    <h3 style=\"color:#f0f0f8;font-size:16px;margin:0 0 16px;\">📋 Próximos passos</h3>\n    <div style=\"display:flex;flex-direction:column;gap:12px;\">\n      <div style=\"display:flex;gap:12px;align-items:flex-start;\">\n        <div style=\"width:28px;height:28px;background:rgba(124,58,237,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#a78bfa;flex-shrink:0;\">1</div>\n        <div style=\"color:#8888aa;font-size:14px;line-height:1.5;\">Entre no site com o e-mail e senha acima</div>\n      </div>\n      <div style=\"display:flex;gap:12px;align-items:flex-start;\">\n        <div style=\"width:28px;height:28px;background:rgba(124,58,237,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#a78bfa;flex-shrink:0;\">2</div>\n        <div style=\"color:#8888aa;font-size:14px;line-height:1.5;\">Escolha seu livro favorito na grade de capas</div>\n      </div>\n      <div style=\"display:flex;gap:12px;align-items:flex-start;\">\n        <div style=\"width:28px;height:28px;background:rgba(124,58,237,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#a78bfa;flex-shrink:0;\">3</div>\n        <div style=\"color:#8888aa;font-size:14px;line-height:1.5;\">Informe seu número de WhatsApp e confirme o horário</div>\n      </div>\n      <div style=\"display:flex;gap:12px;align-items:flex-start;\">\n        <div style=\"width:28px;height:28px;background:rgba(16,185,129,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#10b981;flex-shrink:0;\">✓</div>\n        <div style=\"color:#8888aa;font-size:14px;line-height:1.5;\">Pronto! Os áudios chegam automaticamente no horário escolhido 🎉</div>\n      </div>\n    </div>\n  </div>\n\n  <!-- FOOTER -->\n  <div style=\"text-align:center;color:#666688;font-size:12px;\">\n    <p>Qualquer dúvida, responda este e-mail.</p>\n    <p style=\"margin-top:8px;\">© 2024 AudioLivro Todo Dia</p>\n  </div>\n\n</div>\n</body></html>"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000008",
+      "name": "📧 Enviar Email de Boas-Vindas",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1740, 260],
+      "credentials": {
+        "smtp": {
+          "id": "CONFIGURE-SMTP-AQUI",
+          "name": "SMTP – AudioLivro"
+        }
+      },
+      "notes": "⚙️ Configure uma credencial SMTP no N8n:\nGmail: host smtp.gmail.com, porta 465 (SSL) ou 587 (TLS)\nVocê precisa de uma Senha de App do Google (não a senha normal)\nAcesse: Conta Google → Segurança → Verificação em 2 etapas → Senhas de app"
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, message: 'Acesso criado com sucesso', email: $('📋 Extrair ID do Usuário').item.json.email }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000009",
+      "name": "✅ Responder OK (sucesso)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1960, 260]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "// Usuário já possui conta (email já cadastrado)\nconst httpResponse = $input.first().json;\nconst dados = $('🔑 Gerar Senha').item.json;\n\nconst errorMsg = httpResponse.body?.msg || httpResponse.body?.message || JSON.stringify(httpResponse.body);\nconsole.log(`⚠️ Erro ao criar usuário para ${dados.email}: ${errorMsg}`);\nconsole.log(`Status code: ${httpResponse.statusCode}`);\n\n// Verifica se é erro de usuário já existente\nconst jaExiste = errorMsg.includes('already been registered') || errorMsg.includes('already exists') || httpResponse.statusCode === 422;\n\nreturn [{ json: { ...dados, ja_existe: jaExiste, erro_original: errorMsg } }];"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000010",
+      "name": "⚠️ Tratar Erro / Já Existe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 560]
+    },
+
+    {
+      "parameters": {
+        "fromEmail": "SEU-EMAIL-REMETENTE@dominio.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "🎧 AudioLivro – Você já possui uma conta!",
+        "emailType": "html",
+        "html": "=<!DOCTYPE html>\n<html lang=\"pt-BR\">\n<head><meta charset=\"UTF-8\"></head>\n<body style=\"margin:0;padding:0;background:#0b0b10;font-family:'Segoe UI',system-ui,sans-serif;\">\n<div style=\"max-width:580px;margin:0 auto;padding:40px 20px;\">\n  <div style=\"text-align:center;margin-bottom:32px;\">\n    <div style=\"font-size:42px;margin-bottom:8px;\">🎧</div>\n    <h1 style=\"margin:0;font-size:24px;font-weight:900;background:linear-gradient(135deg,#7c3aed,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent;\">AudioLivro Todo Dia</h1>\n  </div>\n  <div style=\"background:#1a1a28;border:1px solid #252535;border-radius:20px;padding:32px;\">\n    <h2 style=\"color:#f0f0f8;font-size:20px;margin:0 0 12px;\">Olá, {{ $json.nome }}! 👋</h2>\n    <p style=\"color:#8888aa;font-size:15px;margin:0 0 20px;line-height:1.6;\">Identificamos que o e-mail <strong style=\"color:#a78bfa;\">{{ $json.email }}</strong> já possui uma conta no AudioLivro Todo Dia.</p>\n    <p style=\"color:#8888aa;font-size:15px;margin:0 0 24px;line-height:1.6;\">Se você esqueceu sua senha, use o link abaixo para criar uma nova:</p>\n    <a href=\"{{ $json.site_url }}\" style=\"display:block;text-align:center;background:linear-gradient(135deg,#7c3aed,#10b981);color:#fff;font-size:16px;font-weight:800;text-decoration:none;padding:14px 24px;border-radius:12px;\">Acessar minha conta →</a>\n    <p style=\"color:#666688;font-size:13px;margin-top:20px;text-align:center;\">Caso precise de ajuda, responda este e-mail.</p>\n  </div>\n</div>\n</body></html>"
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000011",
+      "name": "📧 Email – Conta Existente",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1520, 560],
+      "credentials": {
+        "smtp": {
+          "id": "CONFIGURE-SMTP-AQUI",
+          "name": "SMTP – AudioLivro"
+        }
+      }
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, message: 'Usuário já existente – email de aviso enviado' }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "c3d4e5f6-0003-4000-8000-000000000012",
+      "name": "✅ Responder OK (existente)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1740, 560]
+    }
+
+  ],
+
+  "connections": {
+    "🛒 Webhook de Venda": {
+      "main": [[{ "node": "⚙️ Config + Normalizar Dados", "type": "main", "index": 0 }]]
+    },
+    "⚙️ Config + Normalizar Dados": {
+      "main": [[{ "node": "🔑 Gerar Senha", "type": "main", "index": 0 }]]
+    },
+    "🔑 Gerar Senha": {
+      "main": [[{ "node": "👤 Criar Usuário no Supabase", "type": "main", "index": 0 }]]
+    },
+    "👤 Criar Usuário no Supabase": {
+      "main": [[{ "node": "✅ Criado com sucesso?", "type": "main", "index": 0 }]]
+    },
+    "✅ Criado com sucesso?": {
+      "main": [
+        [{ "node": "📋 Extrair ID do Usuário", "type": "main", "index": 0 }],
+        [{ "node": "⚠️ Tratar Erro / Já Existe",   "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 Extrair ID do Usuário": {
+      "main": [[{ "node": "📝 Criar Perfil", "type": "main", "index": 0 }]]
+    },
+    "📝 Criar Perfil": {
+      "main": [[{ "node": "📧 Enviar Email de Boas-Vindas", "type": "main", "index": 0 }]]
+    },
+    "📧 Enviar Email de Boas-Vindas": {
+      "main": [[{ "node": "✅ Responder OK (sucesso)", "type": "main", "index": 0 }]]
+    },
+    "⚠️ Tratar Erro / Já Existe": {
+      "main": [[{ "node": "📧 Email – Conta Existente", "type": "main", "index": 0 }]]
+    },
+    "📧 Email – Conta Existente": {
+      "main": [[{ "node": "✅ Responder OK (existente)", "type": "main", "index": 0 }]]
+    }
+  },
+
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "c3d4e5f6-0003-4000-8000-audiolivro03",
+  "id": "audiolivro-venda-v1",
+  "tags": [{ "name": "audiolivro" }],
+
+  "_instructions": {
+    "CONFIGURACAO_OBRIGATORIA": [
+      "1. No nó '⚙️ Config + Normalizar Dados': Preencha SUPABASE_SERVICE_KEY (Dashboard → Settings → API → service_role)",
+      "2. No nó '⚙️ Config + Normalizar Dados': Preencha SITE_URL com a URL do seu index.html publicado",
+      "3. Nos dois nós de email: altere 'SEU-EMAIL-REMETENTE@dominio.com' pelo seu e-mail",
+      "4. No N8n, crie uma credential SMTP e associe aos nós de email (veja instruções no nó de email)",
+      "5. Na plataforma de pagamento, configure o Webhook URL: https://SEU-N8N/webhook/audiolivro-venda",
+      "6. Ative o workflow"
+    ],
+    "SMTP_GMAIL": {
+      "host": "smtp.gmail.com",
+      "porta_ssl": 465,
+      "porta_tls": 587,
+      "user": "seu@gmail.com",
+      "password": "Senha de App (não a senha normal do Gmail)",
+      "como_criar": "Google Account → Security → 2-Step Verification → App Passwords → Generate"
+    },
+    "PLATAFORMAS_SUPORTADAS": [
+      "Hotmart – detectado automaticamente por body.data.buyer",
+      "Kiwify – detectado automaticamente por body.Customer",
+      "Monetizze – detectado automaticamente por body.comprador",
+      "PerfectPay/Eduzz – detectado automaticamente por body.client_name",
+      "Genérico – aceita name/email/phone diretamente no body"
+    ],
+    "TESTE_MANUAL": {
+      "descricao": "Para testar sem plataforma, faça um POST com curl ou Insomnia/Postman:",
+      "url": "https://SEU-N8N/webhook/audiolivro-venda",
+      "body": {
+        "name": "Teste da Silva",
+        "email": "teste@email.com",
+        "phone": "11999999999"
+      }
+    }
+  }
+}
